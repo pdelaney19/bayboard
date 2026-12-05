@@ -92,8 +92,40 @@ function Page({ route }) {
   }
 }
 
+// BayBoard is one page, so a tab left open never loads new files. Every GitHub update
+// restamps index.html, so watch its date and offer a refresh when it changes.
+function useNewVersion() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let first = null, stop = false;
+    const check = async () => {
+      if (stop || ready) return;
+      try {
+        const r = await fetch('index.html', { method: 'HEAD', cache: 'no-store' });
+        const stamp = r.ok && (r.headers.get('last-modified') || r.headers.get('etag'));
+        if (!stamp) return;
+        if (first === null) first = stamp;
+        else if (stamp !== first) setReady(true);
+      } catch {}
+    };
+    check();
+    const t = setInterval(check, 3 * 60 * 1000);
+    const onShow = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onShow);
+    addEventListener('focus', onShow);
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', onShow); removeEventListener('focus', onShow); };
+  }, []);
+  return ready;
+}
+
+function UpdateBar() {
+  return html`<button class="update-bar" onClick=${() => location.reload()}>
+    <${Icon} name="check" size=${18} /> BayBoard was updated. <strong>Tap to refresh</strong></button>`;
+}
+
 function App() {
   useDB();
+  const newVersion = useNewVersion();
   const route = useRoute();
   const s = settings();
   const me = currentUserId();
@@ -117,6 +149,7 @@ function App() {
         </label>`}
       </aside>
       <main class="main">
+        ${newVersion && !kiosk && html`<${UpdateBar} />`}
         ${route.length === 1 && NAV.some(n => n.path === top && !n.mobile) && html`<a class="more-back" href="#/more"><${Icon} name="back" size=${18} /> More</a>`}
         <${Page} route=${route} key=${route.join('/')} /></main>
       <nav class="bottom-nav">

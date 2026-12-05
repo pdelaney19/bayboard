@@ -553,3 +553,7 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
   .more-back { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 12px 0 6px; margin: 0 0 8px -6px; color: var(--ink); font-weight: 600; font-size: 16px; text-decoration: none; border-radius: 8px; }
   .more-back:active { background: var(--line); }
 }
+
+/* "BayBoard was updated" notice */
+.update-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--tap); margin: 0 0 12px; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--shadow); }
+.update-bar strong { text-decoration: underline; }
