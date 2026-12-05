@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect } from 'htm/preact';
-import { initDB, useDB, settings, saveSettings, all, put, currentUserId, setCurrentUser, setDbName, setSessionUser, getSessionUser, readDatabase, importAll, isLocalOnly } from './db.js';
+import { initDB, useDB, settings, saveSettings, all, put, currentUserId, setCurrentUser, setDbName, setSessionUser, getSessionUser, readDatabase, importAll, isLocalOnly, isManager } from './db.js';
 import { cloudConfig } from './config.js';
 import { setCloud } from './cloud.js';
 import { startSync, hasSyncedBefore, SyncBadge } from './sync.js';
@@ -55,11 +55,16 @@ const NAV = [
   { path: 'inspections', label: 'Inspections', icon: 'clipboard', tabs: [['inspections', 'Inspections'], ['scans', 'Scan inbox']] },
   { path: 'customers', label: 'Customers', icon: 'users', tabs: [['customers', 'Customers'], ['leads', 'Leads']] },
   { path: 'parts', label: 'Parts & specs', icon: 'box', group: 'Shop', tabs: [['parts', 'Parts sourcing'], ['labor', 'Labor guide'], ['fluids', 'Fluid specs']] },
-  { path: 'inventory', label: 'Used cars', icon: 'car' },
-  { path: 'finances', label: 'Finances', icon: 'dollar', tabs: [['finances', 'Overview'], ['finances/invoices', 'Invoices'], ['finances/payments', 'Payments'], ['finances/tax', 'Sales tax'], ['reports', 'Shop reports'], ['finances/quickbooks', 'QuickBooks']] },
+  { path: 'inventory', label: 'Used cars', icon: 'car', manager: true },
+  { path: 'finances', label: 'Finances', icon: 'dollar', manager: true, tabs: [['finances', 'Overview'], ['finances/invoices', 'Invoices'], ['finances/payments', 'Payments'], ['finances/tax', 'Sales tax'], ['reports', 'Shop reports'], ['finances/quickbooks', 'QuickBooks']] },
   { path: 'settings', label: 'Settings', icon: 'gear' },
 ];
 const BOTTOM = ['home', 'board', 'orders', 'calendar'];
+// Finances and Used cars are for managers only: hidden from techs' menus and pages.
+const visibleNav = () => NAV.filter(n => !n.manager || isManager());
+function ManagersOnly() {
+  return html`<div class="empty"><${Icon} name="lock" size=${28} /><h2 style="margin:8px 0 4px">Managers only</h2><p class="muted" style="margin:0 0 12px">Finances and used car information are only shown to managers.</p><a class="btn" href="#/board">Go to the job board</a></div>`;
+}
 // Which menu item a route belongs to, and its tab key (e.g. "leads" -> Customers, "finances/tax").
 const routeKey = route => route[0] === 'finances' ? route.slice(0, 2).join('/') : route[0];
 const navFor = route => {
@@ -108,7 +113,7 @@ function Page({ route }) {
     case 'finances': return html`<${Finances} tab=${b || 'overview'} />`;
     case 'inventory': return b ? html`<${CarDetail} id=${b} />` : html`<${Inventory} />`;
     case 'settings': return html`<${Settings} />`;
-    case 'more': return html`<${MorePage} nav=${NAV} />`;
+    case 'more': return html`<${MorePage} nav=${visibleNav()} />`;
     default: return html`<div class="empty">Page not found. <a href="#/board">Go to the job board</a></div>`;
   }
 }
@@ -162,7 +167,7 @@ function App() {
       <aside class="sidebar">
         ${s.logo ? html`<div class="brand has-logo"><img class="brand-logo" src=${s.logo} alt=${s.shopName} /><small>${s.shopName} · BayBoard</small></div>`
           : html`<div class="brand"><img src="icon.svg" alt="" width="30" height="30" /><div><strong>BayBoard</strong><small>${s.shopName}</small></div></div>`}
-        <nav>${NAV.map(n => html`
+        <nav>${visibleNav().map(n => html`
           ${n.group && html`<div class="nav-group">${n.group}</div>`}
           ${n.path === 'settings' && html`<div class="nav-spacer"></div>`}
           <a href=${'#/' + n.path} class=${'nav-link' + (current === n ? ' active' : '')}>
@@ -178,8 +183,8 @@ function App() {
       <main class="main">
         ${newVersion && !kiosk && html`<${UpdateBar} />`}
         ${current && !current.mobile && onHub(route) && html`<a class="more-back" href="#/more"><${Icon} name="back" size=${18} /> More</a>`}
-        ${current?.tabs && onHub(route) && html`<${SubTabs} item=${current} route=${route} />`}
-        <${Page} route=${route} key=${route.join('/')} /></main>
+        ${current?.tabs && onHub(route) && !(current.manager && !isManager()) && html`<${SubTabs} item=${current} route=${route} />`}
+        ${current?.manager && !isManager() ? html`<${ManagersOnly} />` : html`<${Page} route=${route} key=${route.join('/')} />`}</main>
       <nav class="bottom-nav">
         ${BOTTOM.map(p => NAV.find(n => n.path === p)).map(n => html`
           <a href=${'#/' + n.path} class=${current === n ? 'active' : ''}><${Icon} name=${n.icon} /><span>${n.short || n.label}</span></a>`)}

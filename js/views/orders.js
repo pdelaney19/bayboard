@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from 'htm/preact';
-import { useDB, all, get, put, update, remove, find, uid, settings, nextNumber, currentUserId } from '../db.js';
+import { useDB, all, get, put, update, remove, find, uid, settings, nextNumber, currentUserId, isManager } from '../db.js';
 import { Icon, PageHead, SearchBox, Empty, Badge, Modal, Field, Tabs, Menu } from '../ui.js';
 import { CustomerForm, VehicleForm } from '../forms.js';
 import {
@@ -460,7 +460,7 @@ export function OrderDetail({ id }) {
 
     <div class="layout-2">
       <div>
-        ${ro.internal && html`<a class="alert lot-banner" href=${"#/inventory/" + ro.inventoryId}><${Icon} name="car" size=${18} /><span><strong>Lot car – recon${get("inventory", ro.inventoryId) ? " · stock #" + get("inventory", ro.inventoryId).stockNo : ""}.</strong> Parts at cost and labor go on this car's cost in Used cars, not shop sales. No customer approval needed.</span></a>`}
+        ${ro.internal && html`<a class="alert lot-banner" href=${isManager() ? "#/inventory/" + ro.inventoryId : null}><${Icon} name="car" size=${18} /><span><strong>Lot car – recon${get("inventory", ro.inventoryId) ? " · stock #" + get("inventory", ro.inventoryId).stockNo : ""}.</strong> Parts at cost and labor go on this car's cost in Used cars, not shop sales. No customer approval needed.</span></a>`}
         ${(!locked || walkaroundCount(ro) > 0) && html`<${WalkaroundCard} ro=${ro} onOpen=${() => setModal('walk')} />`}
         <div class="card">
           <div class="row" style="flex-wrap:nowrap">

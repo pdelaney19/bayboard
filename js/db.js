@@ -219,6 +219,14 @@ export function nextNumber(key, start) {
 
 // Who is using this device. In cloud mode it's the signed-in login; in local mode
 // each phone/iPad picks a person from the staff list.
+// Managers see the money (Finances, Used cars). Cloud: the login's role in the shop.
+// One device without logins: the role of whoever is picked as using this device.
+export function isManager() {
+  if (sessionUser) return sessionUser.role === 'manager';
+  const me = (settings().staff || []).find(p => p.id === currentUserId());
+  return !me || me.role === 'manager';
+}
+
 export function currentUserId() {
   if (sessionUser) return sessionUser.id;
   try { return localStorage.getItem('bayboard.user') || 'mgr'; } catch { return 'mgr'; }
