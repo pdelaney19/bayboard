@@ -5,6 +5,7 @@ import { CustomerForm, VehicleForm, WarrantyForm } from '../forms.js';
 import { customerName, vehicleLabel, money, fmtDate, roTotals, statusInfo, warrantyStatus, go, phoneLink } from '../util.js';
 import { createOrder } from './orders.js';
 import { WarrantyRow } from './warranties.js';
+import { FluidEditor, specFor, filled } from './fluids.js';
 
 export function CustomersList() {
   useDB();
@@ -70,6 +71,7 @@ export function CustomerDetail({ id }) {
                 <div class="list-sub">${[v.engine, v.plate && 'Plate ' + v.plate, v.mileage && Number(v.mileage).toLocaleString() + ' mi', v.vin].filter(Boolean).join(' · ')}</div>
                 ${active.length > 0 && html`<div style="margin-top:4px"><${Badge} color="green">${active.length} active warrant${active.length > 1 ? 'ies' : 'y'}<//></div>`}
               </div>
+              <button class="btn btn-sm" onClick=${() => setModal({ type: 'fluids', vehicle: v })}><${Icon} name="drop" size=${14} /> Fluids${filled(specFor(v)).length ? '' : ' +'}</button>
               <button class="btn btn-sm" onClick=${() => setModal({ type: 'vehicle', vehicle: v })}>Edit</button>
               <button class="btn btn-sm btn-primary" onClick=${() => { const ro = createOrder(c.id, v.id); go('/orders/' + ro.id); }}>New RO</button>
             </div>`;
@@ -117,5 +119,6 @@ export function CustomerDetail({ id }) {
 
     ${modal?.type === 'customer' && html`<${CustomerForm} customer=${c} onClose=${() => setModal(null)} />`}
     ${modal?.type === 'vehicle' && html`<${VehicleForm} vehicle=${modal.vehicle} customerId=${id} onClose=${() => setModal(null)} />`}
+    ${modal?.type === 'fluids' && html`<${FluidEditor} vehicle=${modal.vehicle} spec=${specFor(modal.vehicle)} onClose=${() => setModal(null)} />`}
     ${modal?.type === 'warranty' && html`<${WarrantyForm} warranty=${modal.warranty} customerId=${id} vehicleId=${vehicles[0]?.id} onClose=${() => setModal(null)} />`}`;
 }

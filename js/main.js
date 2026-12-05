@@ -27,6 +27,7 @@ async function afterBoot() {
 import { seedLaborGuide, seedDemo } from './seed.js';
 import { Icon } from './ui.js';
 import { applyTheme, Avatar, staffPerson } from './branding.js';
+import { FluidSpecs } from './views/fluids.js';
 import { Board } from './views/board.js';
 import { OrdersList, NewOrder, OrderDetail, PrintOrder } from './views/orders.js';
 import { CustomersList, CustomerDetail } from './views/customers.js';
@@ -53,6 +54,7 @@ const NAV = [
   { path: 'leads', label: 'Leads', icon: 'lead' },
   { path: 'warranties', label: 'Warranties', icon: 'shield' },
   { path: 'labor', label: 'Labor guide', icon: 'clock' },
+  { path: 'fluids', label: 'Fluid specs', icon: 'drop' },
   { path: 'parts', label: 'Parts sourcing', icon: 'box' },
   { path: 'reports', label: 'Reports', icon: 'chart' },
   { path: 'settings', label: 'Settings', icon: 'gear' },
@@ -85,6 +87,7 @@ function Page({ route }) {
     case 'leads': return html`<${Leads} />`;
     case 'warranties': return html`<${Warranties} />`;
     case 'labor': return html`<${LaborGuide} />`;
+    case 'fluids': return html`<${FluidSpecs} />`;
     case 'parts': return html`<${Parts} />`;
     case 'reports': return html`<${Reports} />`;
     case 'settings': return html`<${Settings} />`;

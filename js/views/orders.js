@@ -18,6 +18,7 @@ import { ScanModal } from '../scanner.js';
 import { WalkaroundCard, WalkaroundModal, walkaroundCount } from './walkaround.js';
 import { claimJob, bayOptions, bayCar } from '../bays.js';
 import { Avatar, staffPerson } from '../branding.js';
+import { FluidCard, JobFluids } from './fluids.js';
 
 export function createOrder(customerId, vehicleId, extra = {}) {
   const v = get('vehicles', vehicleId);
@@ -272,6 +273,7 @@ function JobCard({ ro, job, vehicle, setJob, removeJob, openAddPart, startOpen }
           <button class="btn btn-sm" onClick=${() => setJob({ done: true, doneAt: new Date().toISOString(), timeLogs: (job.timeLogs || []).map(l => l.end ? l : { ...l, end: new Date().toISOString() }) })}>✓ Done</button>`}`}
       ${job.approval === 'declined' && html`<span class="state state-no">Declined – don't do this job</span>`}
     </div>
+    ${job.approval !== 'declined' && html`<${JobFluids} vehicle=${vehicle} jobName=${job.name} />`}
     ${job.approvalAt && job.approval !== 'pending' && html`<div class="small muted" style="margin-top:4px">${job.approval === 'approved' ? 'Approved' : 'Declined'} by ${job.approvalBy} · ${METHODS[job.approvalMethod] || job.approvalMethod} · ${fmtDateTime(job.approvalAt)}
       <button class="btn btn-ghost btn-sm link-btn" style="margin-left:6px" onClick=${() => confirm('Change this back to waiting for the customer?') && setJob({ approval: 'pending', done: false })}>Undo</button></div>`}
     ${open && html`<div class="job-body">
@@ -462,6 +464,8 @@ export function OrderDetail({ id }) {
             <label><span>Miles out</span><input type="number" inputMode="numeric" value=${ro.mileageOut || ''} onInput=${e => set({ mileageOut: e.target.value })} /></label>
           </div>`}
         </div>
+
+        <${FluidCard} vehicle=${v} compact />
 
         <div class="card">
           <div class="card-head">
