@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   const appFile = url.origin === location.origin;
   if (!appFile && !CDN.includes(url.hostname)) return; // never cache database/API calls
   e.respondWith(
-    fetch(e.request)
+    // App files skip the browser's 10-minute cache so an update shows on the next refresh.
+    (appFile ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
       .then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return res;
