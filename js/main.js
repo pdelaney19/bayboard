@@ -52,7 +52,7 @@ const NAV = [
   { path: 'calendar', label: 'Calendar', icon: 'calendar', mobile: true },
   { path: 'orders', label: 'Repair orders', short: 'Orders', icon: 'wrench', mobile: true, group: 'Work' },
   { path: 'inspections', label: 'Inspections', icon: 'clipboard', tabs: [['inspections', 'Inspections'], ['scans', 'Scan inbox']] },
-  { path: 'customers', label: 'Customers', icon: 'users', tabs: [['customers', 'Customers'], ['leads', 'Leads'], ['warranties', 'Warranties']] },
+  { path: 'customers', label: 'Customers', icon: 'users', tabs: [['customers', 'Customers'], ['leads', 'Leads']] },
   { path: 'parts', label: 'Parts & specs', icon: 'box', group: 'Shop', tabs: [['parts', 'Parts sourcing'], ['labor', 'Labor guide'], ['fluids', 'Fluid specs']] },
   { path: 'finances', label: 'Finances', icon: 'dollar', tabs: [['finances', 'Overview'], ['finances/invoices', 'Invoices'], ['finances/payments', 'Payments'], ['finances/tax', 'Sales tax'], ['reports', 'Shop reports'], ['finances/quickbooks', 'QuickBooks']] },
   { path: 'settings', label: 'Settings', icon: 'gear' },
@@ -63,7 +63,7 @@ const routeKey = route => route[0] === 'finances' ? route.slice(0, 2).join('/') 
 const navFor = route => {
   const key = routeKey(route), top = route[0];
   return NAV.find(n => n.path === top || (n.tabs || []).some(t => t[0] === key))
-    || (top === 'print' ? NAV.find(n => n.path === 'orders') : top === 'report' ? NAV.find(n => n.path === 'inspections') : null);
+    || (top === 'print' ? NAV.find(n => n.path === 'orders') : top === 'report' ? NAV.find(n => n.path === 'inspections') : top === 'warranties' ? NAV.find(n => n.path === 'customers') : null);
 };
 const onHub = route => route.length === 1 || route[0] === 'finances';
 

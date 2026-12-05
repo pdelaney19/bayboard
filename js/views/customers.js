@@ -92,7 +92,7 @@ export function CustomerDetail({ id }) {
         <div class="card">
           <div class="card-head"><h2>Warranties</h2><button class="btn btn-sm" onClick=${() => setModal({ type: 'warranty' })}><${Icon} name="plus" size=${16} /> Add warranty</button></div>
           ${warranties.length ? html`<div class="list" style="box-shadow:none;border:1px solid var(--line)">${warranties.map(w => html`<${WarrantyRow} w=${w} onEdit=${() => setModal({ type: 'warranty', warranty: w })} />`)}</div>`
-            : html`<p class="muted">No warranties on file. Shop warranties are added automatically when a repair order is invoiced.</p>`}
+            : html`<p class="muted">No warranties on file. Shop warranties are saved here automatically when a repair order is paid.</p>`}
         </div>
 
         ${inspections.length > 0 && html`<div class="card">

@@ -39,13 +39,23 @@ export function newJob({ name, laborOpId = '', hours = 1 }) {
   return { id: uid(), name, laborOpId, hours, rate: s.laborRate, techId: '', approval: 'pending', parts: [], quotes: [], notes: '', timeLogs: [], ...warranty };
 }
 
-// Invoicing locks in the sale and creates a shop warranty for each completed job.
+// Invoicing locks in the sale. Warranties start later, once the invoice is paid.
 export function invoiceOrder(ro) {
   const now = new Date().toISOString();
   const v = get('vehicles', ro.vehicleId);
   // Only approved work is billed; anything still pending was not done.
   const jobs = ro.jobs.map(j => j.approval !== 'pending' ? j : { ...j, approval: 'declined', notApprovedAtInvoice: true });
-  for (const j of jobs.filter(j => j.approval === 'approved' && num(j.warrantyMonths) > 0)) {
+  if (v && num(ro.mileageOut || ro.mileageIn) > num(v.mileage)) update('vehicles', v.id, { mileage: num(ro.mileageOut || ro.mileageIn) });
+  update('ros', ro.id, { status: 'invoiced', invoicedAt: now, jobs });
+}
+
+// Work done and invoice paid: close the RO and save a shop warranty for each job onto the
+// customer's profile. Safe to call twice – a job never gets two warranties.
+export function markPaid(roId) {
+  const ro = get('ros', roId);
+  if (!ro) return;
+  const now = new Date().toISOString();
+  for (const j of (ro.jobs || []).filter(j => j.approval === 'approved' && num(j.warrantyMonths) > 0)) {
     if (all('warranties').some(w => w.roId === ro.id && w.jobId === j.id)) continue;
     put('warranties', {
       customerId: ro.customerId, vehicleId: ro.vehicleId, roId: ro.id, jobId: j.id, jobName: j.name, provider: 'shop',
@@ -53,8 +63,7 @@ export function invoiceOrder(ro) {
       startDate: now, startMileage: num(ro.mileageOut || ro.mileageIn), months: num(j.warrantyMonths), miles: num(j.warrantyMiles), claims: [],
     });
   }
-  if (v && num(ro.mileageOut || ro.mileageIn) > num(v.mileage)) update('vehicles', v.id, { mileage: num(ro.mileageOut || ro.mileageIn) });
-  update('ros', ro.id, { status: 'invoiced', invoicedAt: now, jobs });
+  if (ro.status !== 'paid') update('ros', ro.id, { status: 'paid', paidAt: ro.paidAt || now });
 }
 
 function RoCardRow({ r }) {
@@ -314,7 +323,8 @@ function PaymentModal({ ro, onClose }) {
     if (!amount) return;
     const payments = [...(ro.payments || []), { id: uid(), amount, method: p.method, note: p.note, date: new Date().toISOString() }];
     const paidUp = round2(t.paid + amount) >= t.total;
-    update('ros', ro.id, { payments, ...(paidUp && ro.status === 'invoiced' ? { status: 'paid', paidAt: new Date().toISOString() } : {}) });
+    update('ros', ro.id, { payments });
+    if (paidUp && ['invoiced', 'paid'].includes(ro.status)) markPaid(ro.id);
     onClose();
   };
   return html`<${Modal} title="Record payment" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancel</button><button class="btn btn-green" onClick=${save}>Record ${money(p.amount)}</button>`}>
@@ -385,7 +395,11 @@ export function OrderDetail({ id }) {
   };
   const setStatus = st => {
     if (['approved', 'in_progress', 'waiting_parts', 'ready'].includes(st) && !approvedCount) return alert('The customer has not approved any work on this RO yet. Get approval first.');
-    if (st === 'invoiced' || st === 'paid') { if (!locked) doInvoice(); if (st === 'paid' && t.balance > 0) setModal('pay'); return; }
+    if (st === 'invoiced' || st === 'paid') {
+      if (!locked && !doInvoice()) return;
+      if (st === 'paid') { if (roTotals(get('ros', id)).balance > 0.005) setModal('pay'); else markPaid(id); }
+      return;
+    }
     if (locked && !confirm('Re-open this invoiced RO?')) return;
     set({ status: st });
   };
