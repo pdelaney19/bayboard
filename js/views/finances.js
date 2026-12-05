@@ -267,7 +267,7 @@ export function Finances({ tab = 'overview' }) {
   const ranged = ['overview', 'invoices', 'payments'].includes(tab);
   return html`
     <${PageHead} title=${titles[tab] || 'Finances'} sub=${tab === 'overview' ? 'Sales, money collected and what customers owe' : ''} />
-    ${ranged && html`<${Tabs} value=${range} onChange=${setRange} tabs=${RANGES} />`}
+    ${ranged && html`<div class="range-tabs"><${Tabs} value=${range} onChange=${setRange} tabs=${RANGES} /></div>`}
     ${tab === 'overview' && html`<${Overview} range=${range} />`}
     ${tab === 'invoices' && html`<${InvoicesTab} range=${range} />`}
     ${tab === 'payments' && html`<${PaymentsTab} range=${range} />`}
