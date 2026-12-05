@@ -1,0 +1,5 @@
+.claude/
+publish/
+testdata/
+serve.ps1
+js/backend-fake.js

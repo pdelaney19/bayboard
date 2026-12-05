@@ -1,0 +1,247 @@
+import { html, render, useState, useEffect } from 'htm/preact';
+import { initDB, useDB, settings, saveSettings, all, put, currentUserId, setCurrentUser, setDbName, setSessionUser, getSessionUser, readDatabase, importAll, isLocalOnly } from './db.js';
+import { cloudConfig } from './config.js';
+import { setCloud } from './cloud.js';
+import { startSync, hasSyncedBefore, SyncBadge } from './sync.js';
+import { AuthScreen, ShopSetup, NewPassword, FirstSync, Loading } from './views/auth.js';
+import { PublicApproval } from './views/public.js';
+import { ScanInbox, startInboxWatcher, addToInbox } from './views/scans.js';
+import { subscribe } from './db.js';
+
+// Start the scan inbox, and pick up any report shared to BayBoard from another app
+// (Android "Share → BayBoard"; the service worker parks the file in a cache).
+async function afterBoot() {
+  startInboxWatcher(subscribe);
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open('bayboard-share');
+    for (const req of await cache.keys()) {
+      const res = await cache.match(req);
+      const blob = await res.blob();
+      const name = decodeURIComponent(new URL(req.url).searchParams.get('name') || 'shared-report.pdf');
+      await addToInbox(new File([blob], name, { type: blob.type }), 'share');
+      await cache.delete(req);
+    }
+  } catch (e) { console.warn('Share import failed', e); }
+}
+import { seedLaborGuide, seedDemo } from './seed.js';
+import { Icon } from './ui.js';
+import { Board } from './views/board.js';
+import { OrdersList, NewOrder, OrderDetail, PrintOrder } from './views/orders.js';
+import { CustomersList, CustomerDetail } from './views/customers.js';
+import { InspectionsList, InspectionEdit, InspectionReport } from './views/inspections.js';
+import { Leads } from './views/leads.js';
+import { Warranties } from './views/warranties.js';
+import { LaborGuide } from './views/labor.js';
+import { Parts } from './views/parts.js';
+import { Reports } from './views/reports.js';
+import { Settings, MorePage } from './views/settings.js';
+
+import { Home } from './views/home.js';
+import { Calendar } from './views/calendar.js';
+import { CustomerApproval } from './views/approval.js';
+
+const NAV = [
+  { path: 'home', label: 'Home', icon: 'home', mobile: true },
+  { path: 'board', label: 'Job board', short: 'Board', icon: 'board', mobile: true },
+  { path: 'orders', label: 'Repair orders', short: 'Orders', icon: 'wrench', mobile: true },
+  { path: 'calendar', label: 'Calendar', icon: 'calendar', mobile: true },
+  { path: 'customers', label: 'Customers', icon: 'users', main: true },
+  { path: 'scans', label: 'Scan inbox', icon: 'inbox' },
+  { path: 'inspections', label: 'Inspections', icon: 'clipboard' },
+  { path: 'leads', label: 'Leads', icon: 'lead' },
+  { path: 'warranties', label: 'Warranties', icon: 'shield' },
+  { path: 'labor', label: 'Labor guide', icon: 'clock' },
+  { path: 'parts', label: 'Parts sourcing', icon: 'box' },
+  { path: 'reports', label: 'Reports', icon: 'chart' },
+  { path: 'settings', label: 'Settings', icon: 'gear' },
+];
+
+function useRoute() {
+  const read = () => (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0].split('/').filter(Boolean);
+  const [route, setRoute] = useState(read());
+  useEffect(() => {
+    const f = () => { setRoute(read()); window.scrollTo(0, 0); };
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  return route;
+}
+
+function Page({ route }) {
+  const [a, b, c] = route;
+  switch (a) {
+    case 'home': return html`<${Home} />`;
+    case 'scans': return html`<${ScanInbox} />`;
+    case 'calendar': return html`<${Calendar} />`;
+    case 'approve': return html`<${CustomerApproval} id=${b} />`;
+    case 'board': return html`<${Board} />`;
+    case 'orders': return b === 'new' ? html`<${NewOrder} />` : b ? html`<${OrderDetail} id=${b} />` : html`<${OrdersList} />`;
+    case 'print': return html`<${PrintOrder} id=${b} />`;
+    case 'customers': return b ? html`<${CustomerDetail} id=${b} />` : html`<${CustomersList} />`;
+    case 'inspections': return b ? html`<${InspectionEdit} id=${b} />` : html`<${InspectionsList} />`;
+    case 'report': return html`<${InspectionReport} id=${b} />`;
+    case 'leads': return html`<${Leads} />`;
+    case 'warranties': return html`<${Warranties} />`;
+    case 'labor': return html`<${LaborGuide} />`;
+    case 'parts': return html`<${Parts} />`;
+    case 'reports': return html`<${Reports} />`;
+    case 'settings': return html`<${Settings} />`;
+    case 'more': return html`<${MorePage} nav=${NAV} />`;
+    default: return html`<div class="empty">Page not found. <a href="#/board">Go to the job board</a></div>`;
+  }
+}
+
+function App() {
+  useDB();
+  const route = useRoute();
+  const s = settings();
+  const me = currentUserId();
+  const top = route[0];
+  const printMode = top === 'print' || top === 'report';
+  const kiosk = top === 'approve'; // customer is holding the iPad: hide shop navigation
+  return html`
+    <div class=${'shell' + (printMode ? ' print-mode' : '') + (kiosk ? ' kiosk' : '')}>
+      <aside class="sidebar">
+        <div class="brand"><img src="icon.svg" alt="" width="30" height="30" /><div><strong>BayBoard</strong><small>${s.shopName}</small></div></div>
+        <nav>${NAV.map((n, i) => html`
+          ${i > 0 && !(n.mobile || n.main) && (NAV[i - 1].mobile || NAV[i - 1].main) && html`<div class="nav-group">More</div>`}
+          <a href=${'#/' + n.path} class=${'nav-link' + (n.mobile || n.main ? '' : ' nav-minor') + (top === n.path || (top === 'print' && n.path === 'orders') || (top === 'report' && n.path === 'inspections') ? ' active' : '')}>
+            <${Icon} name=${n.icon} /><span>${n.label}</span></a>`)}
+        </nav>
+        ${getSessionUser() ? html`<div class="whoami"><${SyncBadge} /><span>Signed in as</span><strong style="color:#fff">${getSessionUser().name}</strong></div>`
+          : html`<label class="whoami"><span>Using this device</span>
+          <select value=${me} onChange=${e => setCurrentUser(e.target.value)}>
+            ${s.staff.map(p => html`<option value=${p.id}>${p.name} (${p.role})</option>`)}
+          </select>
+        </label>`}
+      </aside>
+      <main class="main">
+        ${route.length === 1 && NAV.some(n => n.path === top && !n.mobile) && html`<a class="more-back" href="#/more"><${Icon} name="back" size=${18} /> More</a>`}
+        <${Page} route=${route} key=${route.join('/')} /></main>
+      <nav class="bottom-nav">
+        ${NAV.filter(n => n.mobile).map(n => html`
+          <a href=${'#/' + n.path} class=${top === n.path ? 'active' : ''}><${Icon} name=${n.icon} /><span>${n.short || n.label}</span></a>`)}
+        <a href="#/more" class=${!NAV.filter(n => n.mobile).some(n => n.path === top) ? 'active' : ''}><${Icon} name="menu" /><span>More</span></a>
+      </nav>
+    </div>`;
+}
+
+const root = document.getElementById('app');
+const mount = vnode => render(vnode, root);
+
+// One cloud connection for the whole app (a second one fights the first over the saved login).
+let backendPromise = null;
+function makeBackend(cfg) {
+  backendPromise ||= cfg.url === 'fake'
+    ? import('./backend-fake.js').then(m => m.createFakeBackend())
+    : import('./backend-supabase.js').then(m => m.createSupabaseBackend(cfg.url, cfg.key));
+  return backendPromise;
+}
+let authListening = false;
+
+// Single-device mode (no cloud configured): data stays on this device, with demo data.
+async function bootLocal() {
+  await initDB();
+  seedLaborGuide();
+  if (!all('customers').length && !all('meta').some(m => m.id === 'seeded')) {
+    seedDemo();
+    put('meta', { id: 'seeded', value: true });
+  }
+  mount(html`<${App} />`);
+  afterBoot();
+}
+
+// Link each login to an entry in the shop's staff list (matching by name first, so
+// techs who already had jobs assigned keep their history).
+function linkStaff(user, m) {
+  let staff = settings().staff;
+  let entry = staff.find(p => p.userId === user.id);
+  if (!entry) {
+    entry = staff.find(p => !p.userId && p.name.trim().toLowerCase() === (m.name || '').trim().toLowerCase());
+    if (entry) { entry = { ...entry, userId: user.id, role: m.role }; staff = staff.map(p => p.id === entry.id ? entry : p); }
+    else { entry = { id: user.id, userId: user.id, name: m.name || user.email, role: m.role }; staff = [...staff, entry]; }
+    saveSettings({ staff });
+  }
+  return entry;
+}
+
+async function bootCloud(cfg) {
+  const backend = await makeBackend(cfg);
+  if (!authListening) {
+    authListening = true;
+    backend.onAuthChange(event => {
+      if (event === 'PASSWORD_RECOVERY') mount(html`<${NewPassword} backend=${backend} onDone=${() => { location.hash = '/home'; location.reload(); }} />`);
+      if (event === 'SIGNED_OUT') location.reload();
+    });
+  }
+  const user = await backend.getUser();
+  if (!user) return mount(html`<${AuthScreen} backend=${backend} onDone=${() => bootCloud(cfg)} />`);
+  if (location.hash.startsWith('#/new-password')) return mount(html`<${NewPassword} backend=${backend} onDone=${() => { location.hash = '/home'; location.reload(); }} />`);
+  mount(html`<${Loading} text="Connecting to your shop…" />`);
+  const m = await backend.membership();
+  if (!m) return mount(html`<${ShopSetup} backend=${backend} user=${user} onDone=${() => bootCloud(cfg)} />`);
+
+  // Each shop gets its own copy on the device. (The test cloud also separates browser tabs.)
+  let dev = '';
+  if (backend.kind === 'fake') {
+    dev = sessionStorage.getItem('bayboard.fake.device') || Math.random().toString(36).slice(2, 8);
+    sessionStorage.setItem('bayboard.fake.device', dev);
+  }
+  setDbName('bayboard-' + m.shopId + (dev ? '-' + dev : ''));
+  await initDB();
+
+  let firstChoice = null, oldData = null;
+  if (!hasSyncedBefore() && !all('customers').length) {
+    const remote = await backend.count(m.shopId);
+    if (remote === 0) {
+      oldData = await readDatabase('bayboard');
+      const n = oldData?.data.customers.length || 0;
+      const summary = n ? `${n} customers, ${oldData.data.ros.length} repair orders, ${oldData.data.leads.length} leads` : '';
+      firstChoice = m.role === 'manager' ? await new Promise(res => mount(html`<${FirstSync} localSummary=${summary} onChoose=${res} />`)) : 'fresh';
+      mount(html`<${Loading} text=${firstChoice === 'upload' ? 'Uploading your data…' : 'Setting up your shop…'} />`);
+    } else mount(html`<${Loading} text="Downloading your shop's data…" />`);
+  }
+
+  setCloud({ backend, membership: m, user });
+  await startSync(backend, m.shopId);
+
+  if (firstChoice === 'upload') {
+    oldData.data.meta = oldData.data.meta.filter(r => !isLocalOnly('meta', r.id));
+    await importAll(oldData);
+  } else if (firstChoice === 'fresh') {
+    seedLaborGuide();
+    saveSettings({ shopName: m.shopName, staff: [] });
+  }
+  const staff = linkStaff(user, m);
+  setSessionUser({ id: staff.id, userId: user.id, email: user.email, name: staff.name, role: m.role });
+  mount(html`<${App} />`);
+  afterBoot();
+}
+
+(async () => {
+  try {
+    const top = (location.hash.replace(/^#\/?/, '').split('/')[0]) || '';
+    const cfg = cloudConfig();
+    if (top === 'e') {
+      // A customer opening an estimate link: no login, no shop navigation.
+      const token = location.hash.split('/')[2] || '';
+      if (!cfg) return mount(html`<div class="boot">This link needs the shop's cloud connection.</div>`);
+      return mount(html`<${PublicApproval} backend=${await makeBackend(cfg)} token=${token} />`);
+    }
+    if (cfg) await bootCloud(cfg); else await bootLocal();
+  } catch (e) {
+    console.error(e);
+    root.innerHTML = '<div class="boot">Could not start: ' + e.message + '</div>';
+  }
+})();
+
+// Behave like an app on iPhone/iPad: no pinch-zoom of the whole screen and no
+// double-tap zoom. (Photos still open full size when tapped.)
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
