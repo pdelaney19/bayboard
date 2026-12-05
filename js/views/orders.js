@@ -428,8 +428,6 @@ export function OrderDetail({ id }) {
     { label: 'Diagnostic report', onClick: () => startInspection('diagnostic') },
     { label: 'Import scan report', onClick: () => setModal('scan') },
     pendingCount && next?.items == null && { label: 'Get customer approval', onClick: () => setModal('approve') },
-    !locked && { label: ro.rush ? 'Remove rush' : 'Mark as rush (top of the queue)', onClick: () => set({ rush: !ro.rush }) },
-    !locked && { label: ro.waiting ? 'Customer is not waiting' : 'Customer is waiting at the shop', onClick: () => set({ waiting: !ro.waiting }) },
     ro.status === 'in_progress' && { label: 'Waiting on parts', onClick: () => set({ status: 'waiting_parts' }) },
     !locked && approvedCount && next?.label !== 'Invoice & take payment' && { label: 'Invoice now', onClick: doInvoice },
     t.balance > 0 && locked && !next?.green && { label: 'Take payment', onClick: () => setModal('pay') },
@@ -466,6 +464,13 @@ export function OrderDetail({ id }) {
           <div class="row" style="flex-wrap:nowrap">
             <input class="concern" value=${ro.concern} placeholder="Customer concern – what's wrong?" aria-label="Customer concern" onInput=${e => set({ concern: e.target.value })} />
           </div>
+          ${!locked && !ro.internal && html`<div class="ro-flags">
+            <button class=${'flag-toggle flag-waiting' + (ro.waiting ? ' on' : '')} aria-pressed=${!!ro.waiting} onClick=${() => set({ waiting: !ro.waiting })}>
+              <${Icon} name="users" size=${20} /><span><strong>${ro.waiting ? 'Customer is waiting' : 'Customer waiting?'}</strong><small>${ro.waiting ? 'In the lobby – tap to turn off' : 'Tap if they are waiting at the shop'}</small></span></button>
+            <button class=${'flag-toggle flag-rush' + (ro.rush ? ' on' : '')} aria-pressed=${!!ro.rush} onClick=${() => set({ rush: !ro.rush })}>
+              <${Icon} name="flag" size=${20} /><span><strong>${ro.rush ? 'Rush job' : 'Rush?'}</strong><small>${ro.rush ? 'Top of the queue – tap to turn off' : 'Moves it to the top of the queue'}</small></span></button>
+          </div>`}
+          ${locked && (ro.waiting || ro.rush) && html`<div class="ro-flags-static">${ro.waiting && html`<${Badge} color="red">Customer waiting<//>`} ${ro.rush && html`<${Badge} color="amber">Rush<//>`}</div>`}
           <div class="info-strip">
             <label><span>Bay</span><select value=${ro.bay} onChange=${e => set({ bay: e.target.value })}><option value="">—</option>${bayOptions().map(b => {
               const other = bayCar(b.id) && bayCar(b.id).id !== ro.id;

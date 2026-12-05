@@ -772,3 +772,17 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
 .car-profit { font-weight: 700; font-size: 16px; }
 .listing-copy { white-space: pre-wrap; background: #f8fafc; border-radius: 8px; padding: 10px; margin: 8px 0 0; font-family: inherit; }
 @media (max-width: 600px) { .car-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .car-title { font-size: 14px; } .car-money strong { font-size: 15px; } .car-money span { font-size: 12px; } }
+
+/* Customer waiting / Rush: big on-off buttons right under the concern */
+.ro-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.flag-toggle { display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 2px dashed #cbd5e1; border-radius: 12px; padding: 10px 12px; min-height: 56px; cursor: pointer; }
+.flag-toggle span { display: grid; gap: 1px; min-width: 0; }
+.flag-toggle strong { font-size: 15px; }
+.flag-toggle small { color: var(--muted); font-size: 12px; }
+.flag-toggle .icon { flex: none; color: var(--muted); }
+.flag-waiting.on { border: 2px solid var(--bad); background: #fef2f2; }
+.flag-waiting.on .icon, .flag-waiting.on strong { color: var(--bad); }
+.flag-rush.on { border: 2px solid var(--warn); background: #fffbeb; }
+.flag-rush.on .icon, .flag-rush.on strong { color: var(--warn); }
+.ro-flags-static { display: flex; gap: 6px; margin-top: 8px; }
+@media (max-width: 420px) { .flag-toggle small { display: none; } .flag-toggle { min-height: 50px; } }
