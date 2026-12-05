@@ -699,9 +699,9 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
 
 /* ---- Grouped menu + tab bars for merged pages ---- */
 .nav-spacer { height: 8px; }
-.subtabs { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 14px; padding: 4px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.subtabs::-webkit-scrollbar { display: none; }
-.subtab { flex: none; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; padding: 4px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
+/* (never scrolls sideways: the tabs wrap onto a second row instead) */
+.subtab { flex: 1 1 auto; justify-content: center; text-align: center; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
 .subtab:hover { background: #f8fafc; color: var(--ink); }
 .subtab.active { background: var(--primary); color: #fff; }
 
@@ -742,11 +742,12 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
   .fin-amt { flex-direction: row; align-items: center; gap: 8px; }
 }
 
-/* Phones: section tabs become a fixed grid (no sideways sliding), date range is one even row. */
-@media (max-width: 700px) {
+/* Phones and tablets: section tabs become a fixed grid, date range is one even row. */
+@media (max-width: 900px) {
   .subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; gap: 4px; }
   .subtabs:has(.subtab:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subtab { justify-content: center; text-align: center; white-space: normal; line-height: 1.2; padding: 8px 4px; font-size: 14px; min-height: 44px; }
-  .range-tabs .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; gap: 3px; }
+  .range-tabs .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; gap: 3px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
   .range-tabs .tab { font-size: 13px; padding: 6px 2px; min-height: 40px; justify-content: center; text-align: center; }
 }
+.range-tabs .tabs { flex-wrap: wrap; overflow: visible; }
