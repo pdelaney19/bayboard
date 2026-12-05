@@ -23,17 +23,28 @@ const UNITS = ['qt', 'L', 'gal', 'pt', 'oz', 'g', 'lb'];
 const low = s => (s || '').toString().trim().toLowerCase();
 const disp = e => (String(e || '').match(/\d\.\d/) || [''])[0];
 
+// Names vary by source: "RAM"/"Ram", "Silverado"/"Silverado 1500", "CR-V"/"CRV".
+const norm = s => low(s).replace(/[^a-z0-9]/g, '');
+function nameMatch(a, b) {
+  a = norm(a); b = norm(b);
+  if (!a || !b) return 0;
+  if (a === b) return 2;
+  return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)) ? 1 : 0;
+}
+
 // The saved spec that best fits this vehicle (same make/model, year in range; engine size must agree when both are known).
 export function specFor(v) {
   if (!v || !v.make || !v.model) return null;
   const y = Number(v.year) || 0, d = disp(v.engine);
-  let best = null, bestScore = -1;
+  let best = null, bestScore = -Infinity;
   for (const s of all('fluidSpecs')) {
-    if (low(s.make) !== low(v.make) || low(s.model) !== low(v.model)) continue;
+    const mk = nameMatch(s.make, v.make), md = nameMatch(s.model, v.model);
+    if (!mk || !md) continue;
     if (y && ((s.yearFrom && y < Number(s.yearFrom)) || (s.yearTo && y > Number(s.yearTo)))) continue;
     const sd = disp(s.engine);
     if (sd && d && sd !== d) continue;
-    const score = (sd && d ? 100 : 0) - ((Number(s.yearTo) || 3000) - (Number(s.yearFrom) || 0));
+    // Prefer: same engine size, exact model name, then the narrowest year range.
+    const score = (sd && d ? 1000 : 0) + (md === 2 ? 100 : 0) + (mk === 2 ? 10 : 0) - ((Number(s.yearTo) || 3000) - (Number(s.yearFrom) || 0)) / 100;
     if (score > bestScore) { best = s; bestScore = score; }
   }
   return best;
