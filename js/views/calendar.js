@@ -158,7 +158,7 @@ export function Calendar() {
       return html`<div class=${'cal-day' + (ds === todayStr ? ' today' : '')}>
         <div class="cal-day-head">
           <span>${d.toLocaleDateString('en-US', { weekday: 'short' })} <strong>${d.getDate()}</strong></span>
-          <button class="icon-btn" style="width:32px;height:32px" aria-label="Add appointment" onClick=${() => setModal({ start: ds + 'T08:00' })}><${Icon} name="plus" size=${16} /></button>
+          <button class="icon-btn" style="width:32px;height:32px" aria-label="Add an appointment on this day" onClick=${() => setModal({ start: ds + 'T08:00' })}><${Icon} name="plus" size=${16} /></button>
         </div>
         ${dayAppts.map(a => html`<${ApptRow} key=${a.id} a=${a} compact=${view === 'week'} onOpen=${x => setModal({ appt: x })} />`)}
         ${[...lateParts, ...dayParts].map(x => html`<${PartRow} key=${x.p.id} ...${x} />`)}

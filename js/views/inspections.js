@@ -36,7 +36,7 @@ function ItemRow({ item, onChange, onRemove }) {
         ${onRemove ? html`<input value=${item.name} placeholder="Finding (e.g. Leaking valve cover gasket)" onInput=${e => onChange({ name: e.target.value })} />` : item.name}
       </div>
       <${Light} value=${item.status} onChange=${s => onChange({ status: s })} />
-      <button class="icon-btn" aria-label="Notes and photos" onClick=${() => setOpen(!open)}><${Icon} name="camera" size=${18} /></button>
+      <button class="icon-btn" aria-label="Notes and photos" data-tip="Add a note or photos for this item (shows on the customer report)." onClick=${() => setOpen(!open)}><${Icon} name="camera" size=${18} /></button>
       ${onRemove && html`<button class="icon-btn" aria-label="Remove" onClick=${onRemove}><${Icon} name="trash" size=${18} /></button>`}
     </div>
     ${showDetail && html`<div style="margin-top:8px">
@@ -115,13 +115,13 @@ export function InspectionEdit({ id }) {
         <input style="width:110px;text-transform:uppercase" value=${cd.code} placeholder="P0301" onInput=${e => set({ codes: insp.codes.map(x => x.id === cd.id ? { ...x, code: e.target.value.toUpperCase() } : x) })} />
         <input value=${cd.desc} placeholder="Description" onInput=${e => set({ codes: insp.codes.map(x => x.id === cd.id ? { ...x, desc: e.target.value } : x) })} />
         <select style="width:130px" value=${cd.state || 'current'} onChange=${e => set({ codes: insp.codes.map(x => x.id === cd.id ? { ...x, state: e.target.value } : x) })}><option value="current">Current</option><option value="pending">Pending</option><option value="history">History</option></select>
-        <button class="icon-btn" onClick=${() => set({ codes: insp.codes.filter(x => x.id !== cd.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
+        <button class="icon-btn" aria-label="Remove this code" onClick=${() => set({ codes: insp.codes.filter(x => x.id !== cd.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
       <button class="btn btn-sm" onClick=${() => set({ codes: [...insp.codes, { id: uid(), code: '', desc: '', state: 'current' }] })}><${Icon} name="plus" size=${16} /> Add code</button>
       <h3 style="margin-top:14px">Tests performed</h3>
       ${insp.tests.map(t => html`<div class="row" style="flex-wrap:nowrap;margin-bottom:6px">
         <input value=${t.name} placeholder="Test (e.g. Fuel pressure)" onInput=${e => set({ tests: insp.tests.map(x => x.id === t.id ? { ...x, name: e.target.value } : x) })} />
         <input value=${t.result} placeholder="Result (e.g. 38 psi, spec 55–62)" onInput=${e => set({ tests: insp.tests.map(x => x.id === t.id ? { ...x, result: e.target.value } : x) })} />
-        <button class="icon-btn" onClick=${() => set({ tests: insp.tests.filter(x => x.id !== t.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
+        <button class="icon-btn" aria-label="Remove this test" onClick=${() => set({ tests: insp.tests.filter(x => x.id !== t.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
       <button class="btn btn-sm" onClick=${() => set({ tests: [...insp.tests, { id: uid(), name: '', result: '' }] })}><${Icon} name="plus" size=${16} /> Add test</button>
       <h3 style="margin-top:14px">Photos</h3>
       <div class="thumbs">

@@ -263,7 +263,7 @@ function JobCard({ ro, job, vehicle, setJob, removeJob, openAddPart, startOpen }
         <input value=${job.name} placeholder="Job name" aria-label="Job name" onInput=${e => setJob({ name: e.target.value })} />
       </label>
       <div class="job-total">${money(t.total)}</div>
-      <button class=${'icon-btn chev' + (open ? ' up' : '')} aria-label=${open ? 'Hide details' : 'Show details'} aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="chevron" /></button>
+      <button class=${'icon-btn chev' + (open ? ' up' : '')} data-tip=${open ? 'Hide this job’s details' : 'Show hours, tech, parts, notes and warranty for this job'} aria-label=${open ? 'Hide details' : 'Show details'} aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="chevron" /></button>
     </div>
     <div class="job-meta">
       ${job.approval === 'pending' && html`
@@ -350,7 +350,7 @@ function Stepper({ ro, onPick }) {
   const cur = STEPS.findIndex(s => s.match.includes(ro.status));
   const sub = { waiting_approval: 'Waiting on customer', waiting_parts: 'Waiting on parts' }[ro.status];
   return html`<div class="stepper" role="list">${STEPS.map((s, i) => html`
-    <button role="listitem" class=${'step' + (i < cur ? ' done' : i === cur ? ' current' : '')} onClick=${() => onPick(s.id)} aria-current=${i === cur ? 'step' : null}>
+    <button role="listitem" data-tip=${['Estimate – building the quote','Approved – customer said yes','In progress – being worked on','Ready – customer can pick up','Invoiced – bill created','Paid – closed out'][i] + '. Tap to move the repair order here.'} class=${'step' + (i < cur ? ' done' : i === cur ? ' current' : '')} onClick=${() => onPick(s.id)} aria-current=${i === cur ? 'step' : null}>
       <span class="step-dot">${i < cur ? '✓' : i + 1}</span><span class="step-label">${s.label}${i === cur && sub ? html`<small>${sub}</small>` : ''}</span>
     </button>`)}</div>`;
 }
@@ -525,7 +525,7 @@ export function OrderDetail({ id }) {
               ${(ro.fees || []).map(f => html`<div class="row" style="flex-wrap:nowrap">
                 <input value=${f.name} onInput=${e => set({ fees: ro.fees.map(x => x.id === f.id ? { ...x, name: e.target.value } : x) })} />
                 <input type="number" style="width:100px" value=${f.amount} onInput=${e => set({ fees: ro.fees.map(x => x.id === f.id ? { ...x, amount: e.target.value } : x) })} />
-                <button class="icon-btn" onClick=${() => set({ fees: ro.fees.filter(x => x.id !== f.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
+                <button class="icon-btn" aria-label="Remove this fee" onClick=${() => set({ fees: ro.fees.filter(x => x.id !== f.id) })}><${Icon} name="trash" size=${16} /></button></div>`)}
               <button class="btn btn-sm" onClick=${() => set({ fees: [...(ro.fees || []), { id: uid(), name: 'Hazmat / disposal fee', amount: 5 }] })}>Add fee</button>
             </div>
           </details>

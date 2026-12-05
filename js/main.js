@@ -38,6 +38,7 @@ import { LaborGuide } from './views/labor.js';
 import { Parts } from './views/parts.js';
 import { Reports } from './views/reports.js';
 import { Finances } from './views/finances.js';
+import { installTips } from './tips.js';
 import { Inventory, CarDetail } from './views/inventory.js';
 import { Settings, MorePage } from './views/settings.js';
 
@@ -321,6 +322,7 @@ async function bootCloud(cfg) {
 
 // Behave like an app on iPhone/iPad: no pinch-zoom of the whole screen and no
 // double-tap zoom. (Photos still open full size when tapped.)
+installTips();
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');

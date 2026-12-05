@@ -103,9 +103,9 @@ function QueueRow({ it, rank }) {
       <select class="q-bay" value=${ro.bay || ''} aria-label="Bay" onChange=${e => update('ros', ro.id, { bay: e.target.value })}>
         <option value="">No bay</option>${bayOptions().map(b => html`<option value=${b.id} disabled=${b.down && ro.bay !== b.id}>Bay ${b.id}${b.down ? ' (down)' : bayCar(b.id) && bayCar(b.id).id !== ro.id ? ' (in use)' : ''}</option>`)}
       </select>
-      <button class=${'btn btn-sm' + (running ? ' btn-green' : '')} onClick=${clock}><${Icon} name=${running ? 'stop' : 'play'} size=${14} /> ${running ? 'Stop' : 'Start'}</button>
-      <button class="btn btn-sm" onClick=${done}>✓ Done</button>
-      <button class=${'icon-btn' + (ro.rush ? ' rush-on' : '')} title=${ro.rush ? 'Remove rush' : 'Mark rush'} aria-label="Toggle rush" onClick=${() => update('ros', ro.id, { rush: !ro.rush })}><${Icon} name="flag" size=${18} /></button>
+      <button class=${'btn btn-sm' + (running ? ' btn-green' : '')} data-tip=${running ? 'Pause the clock on this job (it keeps the time so far).' : 'Start the clock on this job – tracks your time for tech efficiency.'} onClick=${clock}><${Icon} name=${running ? 'stop' : 'play'} size=${14} /> ${running ? 'Stop' : 'Start'}</button>
+      <button class="btn btn-sm" data-tip="Job finished – stops the clock and moves it off the queue." onClick=${done}>✓ Done</button>
+      <button class=${'icon-btn' + (ro.rush ? ' rush-on' : '')} data-tip=${ro.rush ? 'RUSH is on – this car is at the top of the queue. Tap to turn it off.' : 'Rush – tap to move this car to the top of the queue.'} data-tip-tap aria-label=${ro.rush ? 'Turn off rush' : 'Mark as rush'} onClick=${() => update('ros', ro.id, { rush: !ro.rush })}><${Icon} name="flag" size=${18} /></button>
     </div>
   </div>`;
 }

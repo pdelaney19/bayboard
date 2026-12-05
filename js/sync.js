@@ -141,12 +141,18 @@ export async function pull() {
   if (!backend || pulling || !navigator.onLine) return;
   pulling = true;
   try {
-    let since = localStorage.getItem(cursorKey()) || null;
+    const saved = localStorage.getItem(cursorKey()) || null;
+    // Ask again for the last few minutes every time: a change another device was still saving
+    // when we last checked can carry an earlier time than one we already have. Re-applying a
+    // change we already have is harmless; missing one is not.
+    let since = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : null;
+    let newest = saved;
     for (;;) {
       const rows = await backend.pull(shopId, since, 500);
       await applyRows(rows);
       if (rows.length) since = rows[rows.length - 1].updated_at;
-      localStorage.setItem(cursorKey(), since || '');
+      if (since && (!newest || Date.parse(since) > Date.parse(newest))) newest = since;
+      localStorage.setItem(cursorKey(), newest || '');
       if (rows.length < 500) break;
     }
     setStatus({ lastSync: new Date().toISOString(), state: pendingKeys.size ? 'pending' : 'synced', error: '' });
@@ -160,9 +166,20 @@ export async function pull() {
 
 export const hasSyncedBefore = () => localStorage.getItem('bayboard.sync.' + db.getDbName()) !== null;
 
+// Start over and download everything again (fixes a device that missed something).
+export async function resync() {
+  localStorage.removeItem(cursorKey());
+  await pull();
+}
+// Bump to make every device re-download everything once after an update.
+const SYNC_GENERATION = '2';
+const OVERLAP_MS = 5 * 60 * 1000;
+
 export async function startSync(be, shop) {
   backend = be;
   shopId = shop;
+  const genKey = 'bayboard.syncGen.' + db.getDbName();
+  if (localStorage.getItem(genKey) !== SYNC_GENERATION) { localStorage.removeItem(cursorKey()); localStorage.setItem(genKey, SYNC_GENERATION); }
   db.setWriteHook((collection, row, deleted) => enqueue({
     id: 'record:' + collection + ':' + row.id, kind: 'record', collection, docId: row.id, data: deleted ? null : row, deleted,
   }));

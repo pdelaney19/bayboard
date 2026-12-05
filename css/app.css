@@ -786,3 +786,10 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
 .flag-rush.on .icon, .flag-rush.on strong { color: var(--warn); }
 .ro-flags-static { display: flex; gap: 6px; margin-top: 8px; }
 @media (max-width: 420px) { .flag-toggle small { display: none; } .flag-toggle { min-height: 50px; } }
+
+/* Pop-up tips (hover on a computer, press-and-hold on a phone) */
+.tip-bubble { position: fixed; z-index: 100; max-width: 260px; background: #0f172a; color: #fff; font-size: 13px; line-height: 1.35; padding: 7px 10px; border-radius: 8px; box-shadow: 0 6px 20px rgba(15,23,42,.25); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; }
+.tip-bubble.show { opacity: 1; transform: none; }
+.tip-bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #0f172a; }
+.tip-bubble.below::after { bottom: auto; top: -5px; border-top: 0; border-bottom: 5px solid #0f172a; }
+[data-tip], .icon-btn { -webkit-touch-callout: none; }

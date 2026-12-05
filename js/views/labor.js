@@ -88,7 +88,7 @@ function OpForm({ op, onClose }) {
         <td><input type="number" value=${x.yearFrom} onInput=${e => setOv(i, { yearFrom: e.target.value })} /></td>
         <td><input type="number" value=${x.yearTo} onInput=${e => setOv(i, { yearTo: e.target.value })} /></td>
         <td><input type="number" step="0.1" value=${x.hours} onInput=${e => setOv(i, { hours: e.target.value })} /></td>
-        <td><button class="icon-btn" onClick=${() => setO({ ...o, overrides: o.overrides.filter((_, j) => j !== i) })}><${Icon} name="trash" size=${16} /></button></td>
+        <td><button class="icon-btn" aria-label="Remove this time" onClick=${() => setO({ ...o, overrides: o.overrides.filter((_, j) => j !== i) })}><${Icon} name="trash" size=${16} /></button></td>
       </tr>`)}</tbody></table></div>
     <button class="btn btn-sm" style="margin-top:8px" onClick=${() => setO({ ...o, overrides: [...o.overrides, { make: '', model: '', yearFrom: '', yearTo: '', hours: o.hours }] })}><${Icon} name="plus" size=${16} /> Add vehicle time</button>
   <//>`;

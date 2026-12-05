@@ -298,7 +298,7 @@ function PriceBookCard() {
       <thead><tr><th>Store</th><th>Part</th><th class="right">Your cost</th><th class="right">Sell</th><th>Updated</th><th></th></tr></thead>
       <tbody>${rows.map(x => html`<tr><td>${x.supplier}</td><td>${x.brand} ${x.name}<div class="small muted">${x.partNumber}</div></td>
         <td class="right">${money(x.cost)}</td><td class="right">${money(partPrice(x.cost))}</td><td class="small">${fmtDate(x.updatedAt)}</td>
-        <td><button class="icon-btn" onClick=${() => confirm('Remove this price?') && remove('priceBook', x.id)}><${Icon} name="trash" size=${16} /></button></td></tr>`)}</tbody></table></div>`}
+        <td><button class="icon-btn" aria-label="Remove this saved price" onClick=${() => confirm('Remove this price?') && remove('priceBook', x.id)}><${Icon} name="trash" size=${16} /></button></td></tr>`)}</tbody></table></div>`}
     ${q.trim() && !rows.length && html`<p class="muted small">No prices on file match.</p>`}
     ${importing && html`<${PriceImportModal} onClose=${() => setImporting(false)} />`}
   </div>`;

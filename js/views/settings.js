@@ -6,7 +6,7 @@ import { seedLaborGuide, seedDemo } from '../seed.js';
 import { ScanSettings } from './scans.js';
 import { cloud } from '../cloud.js';
 import { cloudConfig, saveCloudConfig } from '../config.js';
-import { useSyncStatus, SyncBadge, flush, pull } from '../sync.js';
+import { useSyncStatus, SyncBadge, flush, pull, resync } from '../sync.js';
 import { bayIds, bayInfo, setBayDown } from '../bays.js';
 import { THEMES, themeColors, shrinkImage, Avatar } from '../branding.js';
 
@@ -183,6 +183,7 @@ function CloudCard() {
         </tr>`)}</tbody></table></div>`}
     <div class="row" style="margin-top:12px">
       <button class="btn btn-sm" onClick=${() => { pull(); flush(); }}>Sync now</button>
+      <button class="btn btn-sm btn-ghost" data-tip="Missing something another device added? This downloads everything from the cloud again. Nothing is deleted." onClick=${async () => { flush(); await resync(); alert('Done – this device re-downloaded everything from the cloud.'); }}>Re-download everything</button>
       <span class="spacer"></span>
       <button class="btn btn-sm" onClick=${async () => { await c.backend.signOut(); location.reload(); }}>Sign out</button>
       ${cloudConfig() && localStorage.getItem('bayboard.cloud') && html`<button class="btn btn-sm btn-ghost" onClick=${() => { if (confirm('Disconnect this device from the cloud and go back to single-device mode?')) { saveCloudConfig(null); location.reload(); } }}>Disconnect device</button>`}

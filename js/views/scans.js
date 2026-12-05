@@ -271,7 +271,7 @@ export function ScanImportModal({ ro, onClose }) {
           <td><input style="width:90px" value=${c.module} onInput=${e => setCode(c.id, { module: e.target.value })} /></td>
           <td><select value=${c.status} onChange=${e => setCode(c.id, { status: e.target.value })}>${['current', 'pending', 'permanent', 'history'].map(s => html`<option value=${s}>${s}</option>`)}</select></td>
           <td><input value=${c.desc} onInput=${e => setCode(c.id, { desc: e.target.value })} /></td>
-          <td><button class="icon-btn" onClick=${() => setScan({ ...scan, codes: scan.codes.filter(x => x.id !== c.id) })}><${Icon} name="trash" size=${16} /></button></td>
+          <td><button class="icon-btn" aria-label="Remove this code" onClick=${() => setScan({ ...scan, codes: scan.codes.filter(x => x.id !== c.id) })}><${Icon} name="trash" size=${16} /></button></td>
         </tr>`)}</tbody></table></div>
       <button class="btn btn-sm" style="align-self:start" onClick=${() => setScan({ ...scan, codes: [...scan.codes, { id: uid(), code: '', desc: '', status: 'current', module: '', include: true }] })}><${Icon} name="plus" size=${16} /> Add code</button>
       <div class="stack small" style="gap:6px">
@@ -339,7 +339,7 @@ export function ScanInbox() {
         ${i.status !== 'new' && html`<div class="q-actions">
           <select class="q-tech" value=${pick[i.id] || ''} onChange=${e => setPick({ ...pick, [i.id]: e.target.value })}><option value="">Pick vehicle…</option>${vehicles.map(({ x, label }) => html`<option value=${x.id}>${label}</option>`)}</select>
           <button class="btn btn-sm btn-primary" disabled=${!pick[i.id]} onClick=${() => fileInboxItem(i, pick[i.id])}>File it</button>
-          <button class="icon-btn" aria-label="Discard" onClick=${() => confirm('Discard this report?') && update('scanInbox', i.id, { status: 'discarded', dataUrl: null })}><${Icon} name="trash" size=${16} /></button>
+          <button class="icon-btn" aria-label="Discard this report" onClick=${() => confirm('Discard this report?') && update('scanInbox', i.id, { status: 'discarded', dataUrl: null })}><${Icon} name="trash" size=${16} /></button>
         </div>`}
       </div>`)}</section>`}
     <section class="q-group"><div class="q-group-head"><h2>Filed <span class="muted">${filed.length}</span></h2></div>

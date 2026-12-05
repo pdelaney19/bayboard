@@ -96,7 +96,7 @@ export function Leads() {
           <div class="list-sub">${[l.vehicleDesc, l.interest].filter(Boolean).join(' · ')}</div>
           <div class="list-sub" style=${overdue ? 'color:var(--bad);font-weight:600' : ''}>${l.followUp ? 'Follow up ' + fmtDate(l.followUp + 'T12:00') : ''}${l.estimate ? ' · Quoted ' + money(l.estimate) : ''}</div>
         </button>
-        ${l.phone && html`<a class="icon-btn" href=${phoneLink(l.phone)} aria-label="Call"><${Icon} name="phone" /></a>`}
+        ${l.phone && html`<a class="icon-btn" href=${phoneLink(l.phone)} aria-label="Call this lead"><${Icon} name="phone" /></a>`}
         <${Badge} color=${stage(l.status).color}>${stage(l.status).label}<//>
       </div>`;
     })}</div>` : html`<${Empty}>No leads here.<//>`}
