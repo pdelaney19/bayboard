@@ -3,6 +3,7 @@ import { html, useState } from 'htm/preact';
 import { useDB, all, get, update, settings, currentUserId } from '../db.js';
 import { Icon, PageHead, Badge, Tabs, Modal, Field } from '../ui.js';
 import { bayIds, bayInfo, bayCar, isDown, setBayDown, claimJob, bayOptions } from '../bays.js';
+import { Avatar, staffPerson } from '../branding.js';
 import { money, customerName, vehicleLabel, staffName, statusInfo, roTotals, OPEN_STATUSES, RO_STATUSES, fmtDateTime, fmtTime, sameDay, localDate } from '../util.js';
 
 const ACTIVE = ['approved', 'in_progress', 'waiting_parts', 'estimate', 'waiting_approval'];
@@ -94,6 +95,7 @@ function QueueRow({ it, rank }) {
       </div>
     </a>
     <div class="q-actions">
+      ${it.techId && staffPerson(it.techId) && html`<${Avatar} person=${staffPerson(it.techId)} size=${34} />`}
       ${!it.techId && meIsTech ? html`<button class="btn btn-sm btn-primary q-claim" onClick=${() => claimJob(ro.id, job.id, me)}>Claim</button>`
         : html`<select class="q-tech" value=${it.techId || ''} aria-label="Tech" onChange=${e => e.target.value ? claimJob(ro.id, job.id, e.target.value) : setJob(ro, job.id, { techId: '' })}>
           <option value="">Assign tech</option>${s.staff.map(p => html`<option value=${p.id}>${p.name}</option>`)}

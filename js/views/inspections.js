@@ -196,7 +196,7 @@ export function InspectionReport({ id }) {
     </div>
     <div class="doc">
       <div class="doc-head">
-        <div><h1>${s.shopName}</h1><div class="small">${[s.phone, s.address].filter(Boolean).join(' · ')}</div></div>
+        <div>${s.logo && html`<img class="print-logo" src=${s.logo} alt="" />`}<h1>${s.shopName}</h1><div class="small">${[s.phone, s.address].filter(Boolean).join(' · ')}</div></div>
         <div class="right"><h1>${insp.title}</h1><div class="small">${fmtDateTime(insp.completedAt || insp.createdAt)} · ${staffName(insp.techId)}</div></div>
       </div>
       <div class="grid grid-2 small" style="margin-bottom:12px">

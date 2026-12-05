@@ -139,7 +139,7 @@ export function CustomerApproval({ id }) {
 
   return html`<div class="doc approve-doc">
     <div class="doc-head">
-      <div><h1>${s.shopName}</h1><div class="small">${s.phone}</div></div>
+      <div>${s.logo && html`<img class="print-logo" src=${s.logo} alt="" />`}<h1>${s.shopName}</h1><div class="small">${s.phone}</div></div>
       <div class="right"><h1>Estimate #${ro.number}</h1><div class="small">${vehicleLabel(v)}</div><div class="small">${customerName(c)}</div></div>
     </div>
     <p>Please review each recommended repair and choose <strong>Approve</strong> or <strong>Decline</strong>. We will only do the work you approve.</p>

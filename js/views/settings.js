@@ -8,10 +8,84 @@ import { cloud } from '../cloud.js';
 import { cloudConfig, saveCloudConfig } from '../config.js';
 import { useSyncStatus, SyncBadge, flush, pull } from '../sync.js';
 import { bayIds, bayInfo, setBayDown } from '../bays.js';
+import { THEMES, themeColors, shrinkImage, Avatar } from '../branding.js';
+
+// Shop logo: shown in the sidebar and on printed estimates, invoices and inspection reports.
+function LogoCard({ s }) {
+  const [msg, setMsg] = useState('');
+  const pick = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      // PNG keeps a see-through background; big logos are shrunk so they sync fast.
+      const png = await shrinkImage(f, { max: 400, type: 'image/png' });
+      const logo = png.length > 250000 ? await shrinkImage(f, { max: 400, type: 'image/jpeg', quality: .9 }) : png;
+      saveSettings({ logo }); setMsg('');
+    } catch (err) { setMsg(err.message); }
+  };
+  return html`<div class="card">
+    <h2>Shop logo</h2>
+    <p class="small muted">Shows in the menu and on printed estimates, invoices and inspection reports. A PNG with a see-through background looks best.</p>
+    <div class="logo-box">
+      <div class="logo-prev">${s.logo ? html`<img src=${s.logo} alt="Shop logo" />` : html`<span class="small muted">No logo yet</span>`}</div>
+      ${s.logo && html`<div class="logo-prev dark" title="How it looks in the menu"><img src=${s.logo} alt="" /></div>`}
+      <div class="stack" style="gap:8px">
+        <label class="btn btn-primary"><${Icon} name="camera" size=${16} /> ${s.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/*" hidden onChange=${pick} /></label>
+        ${s.logo && html`<button class="btn btn-sm btn-ghost" onClick=${() => confirm('Remove the shop logo?') && saveSettings({ logo: '' })}>Remove logo</button>`}
+      </div>
+    </div>
+    ${msg && html`<div class="note" style="margin-top:8px">${msg}</div>`}
+  </div>`;
+}
+
+// Color themes: tap a preset, or pick your own three colors.
+function ThemeCard({ s }) {
+  const t = s.theme || {};
+  const cur = themeColors(s);
+  const on = t.preset || 'classic';
+  const setCustom = patch => saveSettings({ theme: { preset: 'custom', brand: cur.brand, primary: cur.primary, accent: cur.accent, ...t, ...patch, preset: 'custom' } });
+  const swatch = x => html`<div class="theme-sw"><span style=${'background:' + x.brand}></span><span style=${'background:' + x.primary}></span><span style=${'background:' + x.accent}></span></div>`;
+  // Preview while dragging; save (and sync to every device) once the color is picked.
+  const picker = (k, label, hint) => html`<label class="color-pick"><input type="color" value=${cur[k]}
+      onInput=${e => document.documentElement.style.setProperty('--' + k, e.target.value)} onChange=${e => setCustom({ [k]: e.target.value })} />
+    <div><strong>${label}</strong><span class="small muted">${hint}</span></div></label>`;
+  return html`<div class="card">
+    <h2>Colors</h2>
+    <p class="small muted">Changes the app's colors on every phone, iPad and computer in the shop.</p>
+    <div class="themes">${THEMES.map(x => html`<button class=${'theme-card' + (on === x.id ? ' on' : '')} onClick=${() => saveSettings({ theme: { preset: x.id } })}>
+      ${swatch(x)}<div class="theme-name">${x.name}${on === x.id ? html`<${Icon} name="check" size=${16} />` : ''}</div></button>`)}
+      <button class=${'theme-card' + (on === 'custom' ? ' on' : '')} onClick=${() => setCustom({})}>
+        ${swatch(on === 'custom' ? cur : { brand: '#e2e8f0', primary: '#cbd5e1', accent: '#f1f5f9' })}<div class="theme-name">Your own colors${on === 'custom' ? html`<${Icon} name="check" size=${16} />` : ''}</div></button>
+    </div>
+    ${on === 'custom' && html`<div class="custom-colors">
+      ${picker('brand', 'Menu bar', 'Side menu and bottom bar')}
+      ${picker('primary', 'Buttons', 'Buttons and links')}
+      ${picker('accent', 'Highlight', 'The page you are on')}
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Very light button colors are darkened a little so white button text stays readable.</p>`}
+    <div class="theme-preview"><span class="tp-nav">Job board</span><button class="btn btn-primary btn-sm">Button</button><span class="small" style="color:#cbd5e1">Preview</span></div>
+  </div>`;
+}
+
+// Tap the circle to give someone a photo.
+function PhotoPick({ person, onPick, size = 40 }) {
+  const pick = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { onPick(await shrinkImage(f, { max: 160, square: true, type: 'image/jpeg', quality: .82 })); } catch (err) { alert(err.message); }
+  };
+  return html`<label class="pick-photo" title=${person.avatar ? 'Change photo' : 'Add photo'}>
+    <${Avatar} person=${person} size=${size} />
+    <span class="cam"><${Icon} name="camera" size=${11} /></span>
+    <input type="file" accept="image/*" aria-label=${'Photo for ' + person.name} onChange=${pick} />
+  </label>`;
+}
 
 // Everything not on the bottom bar, as a grid of big buttons.
 export function MorePage({ nav }) {
-  return html`<${PageHead} title="More">
+  const logo = settings().logo;
+  return html`${logo && html`<div class="more-logo"><img src=${logo} alt=${settings().shopName} /></div>`}
+    <${PageHead} title="More">
       ${isCloud() && html`<span class="small muted more-who"><${SyncBadge} /> ${getSessionUser().name}</span>`}
     <//>
     <div class="more-grid">${nav.filter(n => !n.mobile).map(n => html`
@@ -156,6 +230,7 @@ export function Settings() {
   const cloudMode = isCloud();
   const sections = [
     { id: 'shop', label: 'Shop info', icon: 'home' },
+    { id: 'look', label: 'Logo & colors', icon: 'palette' },
     { id: 'pricing', label: 'Pricing & warranty', icon: 'chart' },
     { id: 'team', label: 'Team & logins', icon: 'users' },
     { id: 'parts', label: 'Parts stores', icon: 'box' },
@@ -174,6 +249,7 @@ export function Settings() {
         <${Text} label="Address" k="address" s=${s} />
       </div></div>
       <${BaysCard} s=${s} />`,
+    look: html`<${LogoCard} s=${s} /><${ThemeCard} s=${s} />`,
     pricing: html`<div class="card">
       <h2>Labor & parts</h2>
       <div class="grid grid-3" style="margin-top:10px">
@@ -191,16 +267,23 @@ export function Settings() {
       <${WarrantyPlans} s=${s} />`,
     team: html`<div class="card">
       <div class="card-head"><h2>Team</h2><button class="btn btn-sm" onClick=${() => saveSettings({ staff: [...s.staff, { id: uid(), name: 'New tech', role: 'tech' }] })}><${Icon} name="plus" size=${16} /> Add person</button></div>
-      <div class="table-wrap fit"><table><thead><tr><th>Name</th><th>Role</th><th>Home bay</th><th>${cloudMode ? 'Login' : 'This device'}</th><th></th></tr></thead>
-        <tbody>${s.staff.map(p => html`<tr>
-          <td><input value=${p.name} onChange=${e => setStaff(p.id, { name: e.target.value })} /></td>
-          <td><select value=${p.role} onChange=${e => setStaff(p.id, { role: e.target.value })}><option value="manager">Manager</option><option value="tech">Tech</option></select></td>
-          <td><select value=${p.bay || ''} aria-label="Home bay" onChange=${e => setStaff(p.id, { bay: e.target.value })}><option value="">—</option>${bayIds().map(id => html`<option value=${id}>Bay ${id}</option>`)}</select></td>
-          <td>${cloudMode ? (p.userId ? html`<${Badge} color="green">Linked<//>` : html`<span class="small muted">No login</span>`)
-            : html`<input type="radio" name="me" checked=${me === p.id} onChange=${() => setCurrentUser(p.id)} />`}</td>
-          <td>${s.staff.length > 1 && p.id !== me && html`<button class="icon-btn" aria-label="Remove" onClick=${() => confirm('Remove ' + p.name + '?') && saveSettings({ staff: s.staff.filter(x => x.id !== p.id) })}><${Icon} name="trash" size=${16} /></button>`}</td>
-        </tr>`)}</tbody></table></div>
-      <p class="small muted">${cloudMode ? 'People who join with the shop code are linked automatically.' : 'Pick who uses this iPhone/iPad.'} When a tech claims a job, the car goes to their home bay if it's open, otherwise the next open bay.</p>
+      <div class="team-list">${s.staff.map(p => html`<div class="team-row">
+        <${PhotoPick} person=${p} size=${48} onPick=${avatar => setStaff(p.id, { avatar })} />
+        <div class="team-fields">
+          <input class="team-name" value=${p.name} aria-label="Name" onChange=${e => setStaff(p.id, { name: e.target.value })} />
+          <div class="team-sub">
+            <select value=${p.role} aria-label="Role" onChange=${e => setStaff(p.id, { role: e.target.value })}><option value="manager">Manager</option><option value="tech">Tech</option></select>
+            <select value=${p.bay || ''} aria-label="Home bay" onChange=${e => setStaff(p.id, { bay: e.target.value })}><option value="">No home bay</option>${bayIds().map(id => html`<option value=${id}>Home bay ${id}</option>`)}</select>
+            ${cloudMode ? (p.userId ? html`<${Badge} color="green">Has a login<//>` : html`<span class="small muted">No login yet</span>`)
+              : html`<label class="small row" style="gap:6px"><input type="radio" name="me" checked=${me === p.id} onChange=${() => setCurrentUser(p.id)} /> Uses this device</label>`}
+          </div>
+          <div class="team-links">
+            ${p.avatar && html`<button class="btn btn-ghost btn-sm link-btn" onClick=${() => setStaff(p.id, { avatar: '' })}>Remove photo</button>`}
+            ${s.staff.length > 1 && p.id !== me && html`<button class="btn btn-ghost btn-sm link-btn" style="color:var(--bad)" onClick=${() => confirm('Remove ' + p.name + '?') && saveSettings({ staff: s.staff.filter(x => x.id !== p.id) })}>Remove person</button>`}
+          </div>
+        </div>
+      </div>`)}</div>
+      <p class="small muted">Tap a circle to add a photo. ${cloudMode ? 'People who join with the shop code are linked automatically.' : 'Pick who uses this iPhone/iPad.'} When a tech claims a job, the car goes to their home bay if it's open, otherwise the next open bay.</p>
     </div>
     ${cloudMode && html`<${CloudCard} />`}`,
     parts: html`<div class="card">

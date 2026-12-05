@@ -17,6 +17,7 @@ import { rememberPrice, supplierOptions, partsFromLastTime, ReceivePartModal, St
 import { ScanModal } from '../scanner.js';
 import { WalkaroundCard, WalkaroundModal, walkaroundCount } from './walkaround.js';
 import { claimJob, bayOptions, bayCar } from '../bays.js';
+import { Avatar, staffPerson } from '../branding.js';
 
 export function createOrder(customerId, vehicleId, extra = {}) {
   const v = get('vehicles', vehicleId);
@@ -262,6 +263,7 @@ function JobCard({ ro, job, vehicle, setJob, removeJob, openAddPart, startOpen }
         <button class="btn btn-sm btn-no" onClick=${() => setApproval('declined')}>✕ Declined</button>`}
       ${job.approval === 'approved' && html`
         <span class="state state-ok">${job.done ? '✓ Done' : '✓ Approved'}</span>
+        ${job.techId && staffPerson(job.techId) && html`<${Avatar} person=${staffPerson(job.techId)} size=${24} />`}
         <span class="small muted">${num(job.hours)} hr${tech ? ' · ' + tech : ''}${clockedHours(job) ? ' · ' + clockedHours(job) + ' hr clocked' : ''}</span>
         <span class="spacer"></span>
         ${!job.done && !job.techId && meIsTech && html`<button class="btn btn-sm" onClick=${() => claimJob(ro.id, job.id, me)}>Claim job</button>`}
@@ -537,7 +539,7 @@ export function PrintOrder({ id }) {
     </div>
     <div class="doc">
       <div class="doc-head">
-        <div><h1>${s.shopName}</h1><div class="small">${s.address}</div><div class="small">${[s.phone, s.email].filter(Boolean).join(' · ')}</div></div>
+        <div>${s.logo && html`<img class="print-logo" src=${s.logo} alt="" />`}<h1>${s.shopName}</h1><div class="small">${s.address}</div><div class="small">${[s.phone, s.email].filter(Boolean).join(' · ')}</div></div>
         <div class="right"><h1>${isInvoice ? 'Invoice' : 'Estimate'} #${ro.number}</h1><div class="small">${fmtDate(ro.invoicedAt || ro.createdAt)}</div></div>
       </div>
       <div class="grid grid-2 small" style="margin-bottom:16px">

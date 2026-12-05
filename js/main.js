@@ -26,6 +26,7 @@ async function afterBoot() {
 }
 import { seedLaborGuide, seedDemo } from './seed.js';
 import { Icon } from './ui.js';
+import { applyTheme, Avatar, staffPerson } from './branding.js';
 import { Board } from './views/board.js';
 import { OrdersList, NewOrder, OrderDetail, PrintOrder } from './views/orders.js';
 import { CustomersList, CustomerDetail } from './views/customers.js';
@@ -130,18 +131,22 @@ function App() {
   const s = settings();
   const me = currentUserId();
   const top = route[0];
+  const themeKey = JSON.stringify(s.theme || {});
+  useEffect(() => applyTheme(s), [themeKey]);
+  const mePerson = staffPerson(me) || (getSessionUser() && { name: getSessionUser().name });
   const printMode = top === 'print' || top === 'report';
   const kiosk = top === 'approve'; // customer is holding the iPad: hide shop navigation
   return html`
     <div class=${'shell' + (printMode ? ' print-mode' : '') + (kiosk ? ' kiosk' : '')}>
       <aside class="sidebar">
-        <div class="brand"><img src="icon.svg" alt="" width="30" height="30" /><div><strong>BayBoard</strong><small>${s.shopName}</small></div></div>
+        ${s.logo ? html`<div class="brand has-logo"><img class="brand-logo" src=${s.logo} alt=${s.shopName} /><small>${s.shopName} · BayBoard</small></div>`
+          : html`<div class="brand"><img src="icon.svg" alt="" width="30" height="30" /><div><strong>BayBoard</strong><small>${s.shopName}</small></div></div>`}
         <nav>${NAV.map((n, i) => html`
           ${i > 0 && !(n.mobile || n.main) && (NAV[i - 1].mobile || NAV[i - 1].main) && html`<div class="nav-group">More</div>`}
           <a href=${'#/' + n.path} class=${'nav-link' + (n.mobile || n.main ? '' : ' nav-minor') + (top === n.path || (top === 'print' && n.path === 'orders') || (top === 'report' && n.path === 'inspections') ? ' active' : '')}>
             <${Icon} name=${n.icon} /><span>${n.label}</span></a>`)}
         </nav>
-        ${getSessionUser() ? html`<div class="whoami"><${SyncBadge} /><span>Signed in as</span><strong style="color:#fff">${getSessionUser().name}</strong></div>`
+        ${getSessionUser() ? html`<div class="whoami"><${SyncBadge} /><span>Signed in as</span><div class="whoami-me"><${Avatar} person=${mePerson} size=${30} /><strong style="color:#fff">${getSessionUser().name}</strong></div></div>`
           : html`<label class="whoami"><span>Using this device</span>
           <select value=${me} onChange=${e => setCurrentUser(e.target.value)}>
             ${s.staff.map(p => html`<option value=${p.id}>${p.name} (${p.role})</option>`)}
