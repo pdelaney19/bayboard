@@ -37,28 +37,41 @@ import { Warranties } from './views/warranties.js';
 import { LaborGuide } from './views/labor.js';
 import { Parts } from './views/parts.js';
 import { Reports } from './views/reports.js';
+import { Finances } from './views/finances.js';
 import { Settings, MorePage } from './views/settings.js';
 
 import { Home } from './views/home.js';
 import { Calendar } from './views/calendar.js';
 import { CustomerApproval } from './views/approval.js';
 
+// Sidebar: three short groups. Pages that belong together share one menu item
+// and switch with tabs at the top (old links like #/leads still work).
 const NAV = [
-  { path: 'home', label: 'Home', icon: 'home', mobile: true },
+  { path: 'home', label: 'Home', icon: 'home', mobile: true, group: 'Shop floor' },
   { path: 'board', label: 'Job board', short: 'Board', icon: 'board', mobile: true },
-  { path: 'orders', label: 'Repair orders', short: 'Orders', icon: 'wrench', mobile: true },
   { path: 'calendar', label: 'Calendar', icon: 'calendar', mobile: true },
-  { path: 'customers', label: 'Customers', icon: 'users', main: true },
-  { path: 'scans', label: 'Scan inbox', icon: 'inbox' },
-  { path: 'inspections', label: 'Inspections', icon: 'clipboard' },
-  { path: 'leads', label: 'Leads', icon: 'lead' },
-  { path: 'warranties', label: 'Warranties', icon: 'shield' },
-  { path: 'labor', label: 'Labor guide', icon: 'clock' },
-  { path: 'fluids', label: 'Fluid specs', icon: 'drop' },
-  { path: 'parts', label: 'Parts sourcing', icon: 'box' },
-  { path: 'reports', label: 'Reports', icon: 'chart' },
+  { path: 'orders', label: 'Repair orders', short: 'Orders', icon: 'wrench', mobile: true, group: 'Work' },
+  { path: 'inspections', label: 'Inspections', icon: 'clipboard', tabs: [['inspections', 'Inspections'], ['scans', 'Scan inbox']] },
+  { path: 'customers', label: 'Customers', icon: 'users', tabs: [['customers', 'Customers'], ['leads', 'Leads'], ['warranties', 'Warranties']] },
+  { path: 'parts', label: 'Parts & specs', icon: 'box', group: 'Shop', tabs: [['parts', 'Parts sourcing'], ['labor', 'Labor guide'], ['fluids', 'Fluid specs']] },
+  { path: 'finances', label: 'Finances', icon: 'dollar', tabs: [['finances', 'Overview'], ['finances/invoices', 'Invoices'], ['finances/payments', 'Payments'], ['finances/tax', 'Sales tax'], ['reports', 'Shop reports'], ['finances/quickbooks', 'QuickBooks']] },
   { path: 'settings', label: 'Settings', icon: 'gear' },
 ];
+const BOTTOM = ['home', 'board', 'orders', 'calendar'];
+// Which menu item a route belongs to, and its tab key (e.g. "leads" -> Customers, "finances/tax").
+const routeKey = route => route[0] === 'finances' ? route.slice(0, 2).join('/') : route[0];
+const navFor = route => {
+  const key = routeKey(route), top = route[0];
+  return NAV.find(n => n.path === top || (n.tabs || []).some(t => t[0] === key))
+    || (top === 'print' ? NAV.find(n => n.path === 'orders') : top === 'report' ? NAV.find(n => n.path === 'inspections') : null);
+};
+const onHub = route => route.length === 1 || route[0] === 'finances';
+
+function SubTabs({ item, route }) {
+  const key = routeKey(route);
+  return html`<nav class="subtabs" aria-label=${item.label}>${item.tabs.map(([k, label]) => html`
+    <a href=${'#/' + k} class=${'subtab' + (k === key ? ' active' : '')} aria-current=${k === key ? 'page' : null}>${label}</a>`)}</nav>`;
+}
 
 function useRoute() {
   const read = () => (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0].split('/').filter(Boolean);
@@ -90,6 +103,7 @@ function Page({ route }) {
     case 'fluids': return html`<${FluidSpecs} />`;
     case 'parts': return html`<${Parts} />`;
     case 'reports': return html`<${Reports} />`;
+    case 'finances': return html`<${Finances} tab=${b || 'overview'} />`;
     case 'settings': return html`<${Settings} />`;
     case 'more': return html`<${MorePage} nav=${NAV} />`;
     default: return html`<div class="empty">Page not found. <a href="#/board">Go to the job board</a></div>`;
@@ -134,6 +148,7 @@ function App() {
   const s = settings();
   const me = currentUserId();
   const top = route[0];
+  const current = navFor(route);
   const themeKey = JSON.stringify(s.theme || {});
   useEffect(() => applyTheme(s), [themeKey]);
   const mePerson = staffPerson(me) || (getSessionUser() && { name: getSessionUser().name });
@@ -144,9 +159,10 @@ function App() {
       <aside class="sidebar">
         ${s.logo ? html`<div class="brand has-logo"><img class="brand-logo" src=${s.logo} alt=${s.shopName} /><small>${s.shopName} · BayBoard</small></div>`
           : html`<div class="brand"><img src="icon.svg" alt="" width="30" height="30" /><div><strong>BayBoard</strong><small>${s.shopName}</small></div></div>`}
-        <nav>${NAV.map((n, i) => html`
-          ${i > 0 && !(n.mobile || n.main) && (NAV[i - 1].mobile || NAV[i - 1].main) && html`<div class="nav-group">More</div>`}
-          <a href=${'#/' + n.path} class=${'nav-link' + (n.mobile || n.main ? '' : ' nav-minor') + (top === n.path || (top === 'print' && n.path === 'orders') || (top === 'report' && n.path === 'inspections') ? ' active' : '')}>
+        <nav>${NAV.map(n => html`
+          ${n.group && html`<div class="nav-group">${n.group}</div>`}
+          ${n.path === 'settings' && html`<div class="nav-spacer"></div>`}
+          <a href=${'#/' + n.path} class=${'nav-link' + (current === n ? ' active' : '')}>
             <${Icon} name=${n.icon} /><span>${n.label}</span></a>`)}
         </nav>
         ${getSessionUser() ? html`<div class="whoami"><${SyncBadge} /><span>Signed in as</span><div class="whoami-me"><${Avatar} person=${mePerson} size=${30} /><strong style="color:#fff">${getSessionUser().name}</strong></div></div>`
@@ -158,12 +174,13 @@ function App() {
       </aside>
       <main class="main">
         ${newVersion && !kiosk && html`<${UpdateBar} />`}
-        ${route.length === 1 && NAV.some(n => n.path === top && !n.mobile) && html`<a class="more-back" href="#/more"><${Icon} name="back" size=${18} /> More</a>`}
+        ${current && !current.mobile && onHub(route) && html`<a class="more-back" href="#/more"><${Icon} name="back" size=${18} /> More</a>`}
+        ${current?.tabs && onHub(route) && html`<${SubTabs} item=${current} route=${route} />`}
         <${Page} route=${route} key=${route.join('/')} /></main>
       <nav class="bottom-nav">
-        ${NAV.filter(n => n.mobile).map(n => html`
-          <a href=${'#/' + n.path} class=${top === n.path ? 'active' : ''}><${Icon} name=${n.icon} /><span>${n.short || n.label}</span></a>`)}
-        <a href="#/more" class=${!NAV.filter(n => n.mobile).some(n => n.path === top) ? 'active' : ''}><${Icon} name="menu" /><span>More</span></a>
+        ${BOTTOM.map(p => NAV.find(n => n.path === p)).map(n => html`
+          <a href=${'#/' + n.path} class=${current === n ? 'active' : ''}><${Icon} name=${n.icon} /><span>${n.short || n.label}</span></a>`)}
+        <a href="#/more" class=${!current || !current.mobile ? 'active' : ''}><${Icon} name="menu" /><span>More</span></a>
       </nav>
     </div>`;
 }

@@ -3,11 +3,11 @@ import { useDB, all, settings } from '../db.js';
 import { PageHead, Tabs } from '../ui.js';
 import { money, roTotals, clockedHours, num, round2 } from '../util.js';
 
-const RANGES = [
+export const RANGES = [
   { id: 'month', label: 'This month' }, { id: 'last', label: 'Last month' }, { id: 'ytd', label: 'Year to date' }, { id: 'all', label: 'All time' },
 ];
 
-function inRange(d, range) {
+export function inRange(d, range) {
   const now = new Date(), x = new Date(d);
   if (range === 'all') return true;
   if (range === 'ytd') return x.getFullYear() === now.getFullYear();
@@ -41,7 +41,7 @@ export function Reports() {
   const approvedPct = recJobs.length ? Math.round(recJobs.filter(j => j.approval === 'approved').length / recJobs.length * 100) : 0;
 
   return html`
-    <${PageHead} title="Reports" />
+    <${PageHead} title="Shop reports" sub="Car count, productivity and leads" />
     <${Tabs} value=${range} onChange=${setRange} tabs=${RANGES} />
     <div class="kpis">
       <div class="kpi"><div class="kpi-label">Sales</div><div class="kpi-value">${money(sales)}</div></div>
