@@ -12,12 +12,12 @@ const digits = p => (p || '').replace(/[^\d+]/g, '');
 
 // Every invoice, with its totals worked out once.
 function invoices() {
-  return all('ros').filter(r => DONE.includes(r.status)).map(r => ({ r, t: roTotals(r), c: get('customers', r.customerId), v: get('vehicles', r.vehicleId) }))
+  return all('ros').filter(r => DONE.includes(r.status) && !r.internal).map(r => ({ r, t: roTotals(r), c: get('customers', r.customerId), v: get('vehicles', r.vehicleId) }))
     .sort((a, b) => invoiceDate(b.r).localeCompare(invoiceDate(a.r)));
 }
 // Every payment taken on any repair order.
 function payments() {
-  return all('ros').flatMap(r => (r.payments || []).map(p => ({ ...p, r, c: get('customers', r.customerId) })))
+  return all('ros').filter(r => !r.internal).flatMap(r => (r.payments || []).map(p => ({ ...p, r, c: get('customers', r.customerId) })))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 // The part of an invoice that sales tax applies to (same rules as the invoice itself).

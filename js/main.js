@@ -38,6 +38,7 @@ import { LaborGuide } from './views/labor.js';
 import { Parts } from './views/parts.js';
 import { Reports } from './views/reports.js';
 import { Finances } from './views/finances.js';
+import { Inventory, CarDetail } from './views/inventory.js';
 import { Settings, MorePage } from './views/settings.js';
 
 import { Home } from './views/home.js';
@@ -54,6 +55,7 @@ const NAV = [
   { path: 'inspections', label: 'Inspections', icon: 'clipboard', tabs: [['inspections', 'Inspections'], ['scans', 'Scan inbox']] },
   { path: 'customers', label: 'Customers', icon: 'users', tabs: [['customers', 'Customers'], ['leads', 'Leads']] },
   { path: 'parts', label: 'Parts & specs', icon: 'box', group: 'Shop', tabs: [['parts', 'Parts sourcing'], ['labor', 'Labor guide'], ['fluids', 'Fluid specs']] },
+  { path: 'inventory', label: 'Used cars', icon: 'car' },
   { path: 'finances', label: 'Finances', icon: 'dollar', tabs: [['finances', 'Overview'], ['finances/invoices', 'Invoices'], ['finances/payments', 'Payments'], ['finances/tax', 'Sales tax'], ['reports', 'Shop reports'], ['finances/quickbooks', 'QuickBooks']] },
   { path: 'settings', label: 'Settings', icon: 'gear' },
 ];
@@ -104,6 +106,7 @@ function Page({ route }) {
     case 'parts': return html`<${Parts} />`;
     case 'reports': return html`<${Reports} />`;
     case 'finances': return html`<${Finances} tab=${b || 'overview'} />`;
+    case 'inventory': return b ? html`<${CarDetail} id=${b} />` : html`<${Inventory} />`;
     case 'settings': return html`<${Settings} />`;
     case 'more': return html`<${MorePage} nav=${NAV} />`;
     default: return html`<div class="empty">Page not found. <a href="#/board">Go to the job board</a></div>`;

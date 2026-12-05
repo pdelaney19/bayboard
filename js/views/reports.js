@@ -20,7 +20,7 @@ export function Reports() {
   useDB();
   const [range, setRange] = useState('month');
   const s = settings();
-  const ros = all('ros').filter(r => ['invoiced', 'paid'].includes(r.status) && inRange(r.invoicedAt || r.createdAt, range));
+  const ros = all('ros').filter(r => !r.internal && ['invoiced', 'paid'].includes(r.status) && inRange(r.invoicedAt || r.createdAt, range));
   const t = ros.map(roTotals);
   const sum = k => round2(t.reduce((a, x) => a + x[k], 0));
   const sales = sum('total'), labor = sum('labor'), parts = sum('parts'), partsCost = sum('partsCost'), hours = sum('hours');
@@ -36,7 +36,7 @@ export function Reports() {
   const bySource = {};
   for (const l of leads) { bySource[l.source] ||= { total: 0, won: 0 }; bySource[l.source].total++; if (l.status === 'won') bySource[l.source].won++; }
 
-  const allRos = all('ros').filter(r => inRange(r.createdAt, range));
+  const allRos = all('ros').filter(r => !r.internal && inRange(r.createdAt, range));
   const recJobs = allRos.flatMap(r => r.jobs || []).filter(j => j.approval !== 'pending');
   const approvedPct = recJobs.length ? Math.round(recJobs.filter(j => j.approval === 'approved').length / recJobs.length * 100) : 0;
 

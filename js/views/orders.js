@@ -55,7 +55,7 @@ export function markPaid(roId) {
   const ro = get('ros', roId);
   if (!ro) return;
   const now = new Date().toISOString();
-  for (const j of (ro.jobs || []).filter(j => j.approval === 'approved' && num(j.warrantyMonths) > 0)) {
+  for (const j of ro.internal ? [] : (ro.jobs || []).filter(j => j.approval === 'approved' && num(j.warrantyMonths) > 0)) {
     if (all('warranties').some(w => w.roId === ro.id && w.jobId === j.id)) continue;
     put('warranties', {
       customerId: ro.customerId, vehicleId: ro.vehicleId, roId: ro.id, jobId: j.id, jobName: j.name, provider: 'shop',
@@ -70,7 +70,7 @@ function RoCardRow({ r }) {
   const c = get('customers', r.customerId), v = get('vehicles', r.vehicleId), st = statusInfo(r.status);
   return html`<a class="list-item" href=${'#/orders/' + r.id}>
     <div class="list-main">
-      <div class="list-title">#${r.number} · ${vehicleLabel(v)}</div>
+      <div class="list-title">#${r.number} · ${vehicleLabel(v)}${r.internal ? html` <span class="badge badge-amber">Lot car</span>` : ''}</div>
       <div class="list-sub">${customerName(c)}${r.techId ? ' · ' + staffName(r.techId) : ''}${r.bay ? ' · Bay ' + r.bay : ''} · ${fmtDate(r.createdAt)}</div>
     </div>
     <div class="right"><${Badge} color=${st.color}>${st.label}<//><div class="small" style="margin-top:4px">${money(roTotals(r).total)}</div></div>
@@ -379,6 +379,7 @@ export function OrderDetail({ id }) {
 
   const addJob = info => {
     const j = newJob(info);
+    if (ro.internal) j.approval = 'approved'; // lot car: no customer to approve
     j.techId = ro.techId || '';
     j.parts = partsFromLastTime(j, v, id);
     update('ros', id, cur => ({ jobs: [...cur.jobs, j], status: cur.status === 'estimate' && cur.jobs.length === 0 ? 'estimate' : cur.status }));
@@ -459,6 +460,7 @@ export function OrderDetail({ id }) {
 
     <div class="layout-2">
       <div>
+        ${ro.internal && html`<a class="alert lot-banner" href=${"#/inventory/" + ro.inventoryId}><${Icon} name="car" size=${18} /><span><strong>Lot car – recon${get("inventory", ro.inventoryId) ? " · stock #" + get("inventory", ro.inventoryId).stockNo : ""}.</strong> Parts at cost and labor go on this car's cost in Used cars, not shop sales. No customer approval needed.</span></a>`}
         ${(!locked || walkaroundCount(ro) > 0) && html`<${WalkaroundCard} ro=${ro} onOpen=${() => setModal('walk')} />`}
         <div class="card">
           <div class="row" style="flex-wrap:nowrap">

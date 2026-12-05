@@ -6,8 +6,8 @@
 import { useState, useEffect } from 'htm/preact';
 
 let DB_NAME = 'bayboard';
-const VERSION = 5;
-export const COLLECTIONS = ['customers', 'vehicles', 'ros', 'inspections', 'leads', 'warranties', 'laborOps', 'meta', 'appointments', 'scans', 'priceBook', 'scanInbox', 'fluidSpecs'];
+const VERSION = 6;
+export const COLLECTIONS = ['customers', 'vehicles', 'ros', 'inspections', 'leads', 'warranties', 'laborOps', 'meta', 'appointments', 'scans', 'priceBook', 'scanInbox', 'fluidSpecs', 'inventory'];
 const STORES = [...COLLECTIONS, 'photos', 'outbox'];
 
 let idb;
