@@ -793,3 +793,4 @@ button.bay-chip { font: inherit; text-align: left; cursor: pointer; border-top: 
 .tip-bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #0f172a; }
 .tip-bubble.below::after { bottom: auto; top: -5px; border-top: 0; border-bottom: 5px solid #0f172a; }
 [data-tip], .icon-btn { -webkit-touch-callout: none; }
+.app-version { text-align: center; margin: 18px 0 4px; }

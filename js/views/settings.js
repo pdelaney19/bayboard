@@ -9,6 +9,7 @@ import { cloudConfig, saveCloudConfig } from '../config.js';
 import { useSyncStatus, SyncBadge, flush, pull, resync } from '../sync.js';
 import { bayIds, bayInfo, setBayDown } from '../bays.js';
 import { THEMES, themeColors, shrinkImage, Avatar } from '../branding.js';
+import { APP_VERSION } from '../version.js';
 
 // Shop logo: shown in the sidebar and on printed estimates, invoices and inspection reports.
 function LogoCard({ s }) {
@@ -319,5 +320,6 @@ export function Settings() {
         <button class=${'settings-link' + (x.id === sec ? ' active' : '')} onClick=${() => setSection(x.id)}><${Icon} name=${x.icon} size=${18} /> ${x.label}</button>`)}
       </nav>
       <div class="settings-body">${body[sec]}</div>
-    </div>`;
+    </div>
+    <p class="small muted app-version">BayBoard version ${APP_VERSION}</p>`;
 }

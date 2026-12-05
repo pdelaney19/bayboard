@@ -179,7 +179,10 @@ export async function startSync(be, shop) {
   backend = be;
   shopId = shop;
   const genKey = 'bayboard.syncGen.' + db.getDbName();
-  if (localStorage.getItem(genKey) !== SYNC_GENERATION) { localStorage.removeItem(cursorKey()); localStorage.setItem(genKey, SYNC_GENERATION); }
+  // Any new kind of record (a new section like Used cars) means older versions of the app
+  // may have thrown those records away, so start over and download everything once.
+  const gen = SYNC_GENERATION + ':' + db.COLLECTIONS.join(',');
+  if (localStorage.getItem(genKey) !== gen) { localStorage.removeItem(cursorKey()); localStorage.setItem(genKey, gen); }
   db.setWriteHook((collection, row, deleted) => enqueue({
     id: 'record:' + collection + ':' + row.id, kind: 'record', collection, docId: row.id, data: deleted ? null : row, deleted,
   }));
