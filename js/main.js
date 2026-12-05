@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect } from 'htm/preact';
-import { initDB, useDB, settings, saveSettings, all, put, currentUserId, setCurrentUser, setDbName, setSessionUser, getSessionUser, readDatabase, importAll, isLocalOnly, isManager } from './db.js';
+import { initDB, useDB, settings, saveSettings, all, put, currentUserId, setCurrentUser, setDbName, setSessionUser, getSessionUser, readDatabase, importAll, isLocalOnly, isManager, applyRemote, getDbName } from './db.js';
 import { cloudConfig } from './config.js';
 import { setCloud } from './cloud.js';
 import { startSync, hasSyncedBefore, SyncBadge } from './sync.js';
@@ -193,6 +193,22 @@ function App() {
     </div>`;
 }
 
+// The database only sends lot-car records to managers. A tech's device also drops any it got
+// earlier; if that person is later made a manager, their next sync starts over to fetch them.
+async function guardLotData(role) {
+  const flag = 'bayboard.lotPurged.' + getDbName();
+  try {
+    if (role !== 'manager') {
+      const cars = all('inventory');
+      if (cars.length) await applyRemote(cars.map(c => ({ collection: 'inventory', id: c.id, deleted: true })));
+      localStorage.setItem(flag, '1');
+    } else if (localStorage.getItem(flag)) {
+      localStorage.removeItem('bayboard.sync.' + getDbName());
+      localStorage.removeItem(flag);
+    }
+  } catch {}
+}
+
 const root = document.getElementById('app');
 const mount = vnode => render(vnode, root);
 
@@ -281,6 +297,7 @@ async function bootCloud(cfg) {
   }
   const staff = linkStaff(user, m);
   setSessionUser({ id: staff.id, userId: user.id, email: user.email, name: staff.name, role: m.role });
+  await guardLotData(m.role);
   mount(html`<${App} />`);
   afterBoot();
 }
