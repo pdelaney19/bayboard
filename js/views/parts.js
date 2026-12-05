@@ -4,7 +4,7 @@ import { ScanModal } from '../scanner.js';
 import { Icon, PageHead, Modal, Field, Empty, Badge, SearchBox } from '../ui.js';
 import { money, num, partPrice, supplierSearchUrl, vehicleLabel, customerName, fmtDate, fmtDateTime, OPEN_STATUSES } from '../util.js';
 
-const AVAIL = ['In stock – local', 'Same day', 'Next day', '2+ days', 'Special order'];
+
 
 export function setPartStatus(roId, jobId, partId, patch) {
   update('ros', roId, cur => ({ jobs: cur.jobs.map(j => j.id !== jobId ? j : { ...j, parts: j.parts.map(p => p.id === partId ? { ...p, ...patch } : p) }) }));
@@ -313,83 +313,157 @@ export function SupplierButtons({ query }) {
   })}</div>`;
 }
 
-// Compare quotes from several stores for one job, then add the winner to the job.
-export function SourcePartsModal({ job, vehicle, onClose, onSave }) {
-  const sups = settings().suppliers.filter(s => s.enabled);
-  const [query, setQuery] = useState([vehicle?.year, vehicle?.make, vehicle?.model, job.name.replace(/\(.*?\)/g, '')].filter(Boolean).join(' ').trim());
-  const [quotes, setQuotes] = useState(job.quotes || []);
-  const blank = { supplier: sups[0]?.name || '', name: job.name, partNumber: '', brand: '', cost: '', qty: 1, availability: AVAIL[0] };
-  const [q, setQ] = useState(blank);
-  const addQuote = () => {
-    if (!q.supplier || q.cost === '') return alert('Enter at least the store and your cost');
-    setQuotes([...quotes, { ...q, id: uid(), cost: num(q.cost), qty: num(q.qty) || 1 }]);
-    rememberPrice(q);
-    setQ({ ...blank, name: q.name });
+// ---- Adding a part: three plain steps ----
+//   1. What part?  (type it, scan the box, or tap what you used last time)
+//   2. Who has it? (one card per store: call / text / website, type their price)
+//   3. Add it      (shows what you pay and what the customer pays)
+// Pass `part` to price an existing part line instead of adding a new one.
+const STEP_NAMES = ['What part?', 'Who has it?', 'Add it'];
+
+export function AddPartModal({ job, vehicle, roId, part, onClose, onAdd }) {
+  const sups = settings().suppliers.filter(s => s.enabled || s.name === part?.supplier);
+  const veh = vehicle || {};
+  const [step, setStep] = useState(part ? 1 : 0);
+  const [p, setP] = useState(() => part ? { ...part } : { name: '', partNumber: '', brand: '', qty: 1 });
+  const [prices, setPrices] = useState({}); // store name -> { cost, partNumber }
+  const [pick, setPick] = useState(part?.supplier || '');
+  const [scan, setScan] = useState(false);
+  const [editSell, setEditSell] = useState(false);
+  const [sell, setSell] = useState('');
+
+  // Step 1 suggestions: last time on this make/model first, then saved prices that match.
+  const history = vehicle ? partHistory(job, veh, roId) : [];
+  const seen = new Set();
+  const lastTime = history.filter(h => { const k = h.supplier + normPn(h.partNumber); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
+  const typed = (p.name || '').trim();
+  const onFile = typed.length > 1 ? priceMatches(typed, 6) : [];
+
+  // Step 2: best known price for this part at each store.
+  const known = supplierOptions(p, job, veh, roId);
+  const priceAt = name => prices[name]?.cost ?? '';
+  const costAt = name => { const t = priceAt(name); if (t !== '') return num(t); const k = known.find(o => o.supplier === name); return k ? k.cost : null; };
+  const priced = sups.map(s => ({ s, cost: costAt(s.name) })).filter(x => x.cost != null && x.cost > 0);
+  const cheapest = priced.length > 1 ? Math.min(...priced.map(x => x.cost)) : null;
+
+  const choose = (sup, extra = {}) => {
+    const k = known.find(o => o.supplier === sup);
+    const typedPrice = priceAt(sup);
+    const cost = typedPrice !== '' ? num(typedPrice) : k ? k.cost : num(p.cost);
+    setP(cur => ({ ...cur,
+      supplier: sup, cost,
+      partNumber: prices[sup]?.partNumber || cur.partNumber || k?.partNumber || '',
+      brand: cur.brand || k?.brand || '',
+      ...extra }));
+    setPick(sup); setSell(''); setEditSell(false); setStep(2);
   };
-  const [pq, setPq] = useState(job.name.replace(/\(.*?\)|–.*$/g, '').trim());
-  const onFile = priceMatches(pq, 12);
-  const fromBook = x => setQuotes([...quotes, { id: uid(), supplier: x.supplier, name: x.name, partNumber: x.partNumber, brand: x.brand, cost: num(x.cost), qty: 1, availability: 'Check stock' }]);
-  // Typing a part number fills in your account cost for that store, if known.
-  const setPn = pn => {
-    const hit = all('priceBook').find(x => x.supplier === q.supplier && normPn(x.partNumber) === normPn(pn));
-    setQ({ ...q, partNumber: pn, ...(hit ? { cost: hit.cost, brand: q.brand || hit.brand } : {}) });
+  // Tapping a suggestion fills everything and goes straight to the last step.
+  const useSuggestion = x => {
+    setP(cur => ({ ...cur, name: x.name || cur.name || job.name, partNumber: x.partNumber, brand: x.brand || '', qty: x.qty || cur.qty || 1, supplier: x.supplier, cost: num(x.cost) }));
+    setPick(x.supplier); setSell(''); setEditSell(false); setStep(2);
   };
-  const cheapest = quotes.length ? Math.min(...quotes.map(x => x.cost)) : null;
-  const useQuote = x => {
-    const part = { id: uid(), name: x.name, partNumber: x.partNumber, brand: x.brand, supplier: x.supplier, cost: x.cost, price: partPrice(x.cost), qty: x.qty, availability: x.availability, status: 'quoted' };
-    onSave({ quotes, parts: [...(job.parts || []), part] });
+  const onScan = code => {
+    setScan(false);
+    const hit = all('priceBook').find(x => normPn(x.partNumber) === normPn(code));
+    if (hit) useSuggestion({ ...hit, qty: p.qty });
+    else setP(cur => ({ ...cur, partNumber: code }));
+  };
+
+  const sellEach = sell !== '' ? num(sell) : partPrice(p.cost);
+  const save = () => {
+    // Every price typed in is remembered, so it fills in by itself next time.
+    for (const [name, x] of Object.entries(prices)) if (x.cost !== '' && num(x.cost) > 0) rememberPrice({ supplier: name, partNumber: x.partNumber || (name === pick ? p.partNumber : ''), brand: p.brand, name: p.name, cost: x.cost });
+    rememberPrice({ ...p, supplier: pick });
+    onAdd({ ...p, supplier: pick, cost: num(p.cost), price: sellEach, qty: num(p.qty) || 1, status: part?.status || 'quoted', autoFrom: '' });
     onClose();
   };
-  return html`<${Modal} title=${'Source parts · ' + job.name} wide onClose=${() => { onSave({ quotes }); onClose(); }}>
-    <div class="stack">
-      <div>
-        <div class="field-label">Your account prices on file</div>
-        <div class="row" style="margin:6px 0;flex-wrap:nowrap"><input value=${pq} placeholder="Part name or number" onInput=${e => setPq(e.target.value)} /></div>
-        ${onFile.length ? html`<div class="table-wrap"><table>
-          <thead><tr><th>Store</th><th>Part</th><th class="right">Your cost</th><th>Updated</th><th></th></tr></thead>
-          <tbody>${onFile.map(x => html`<tr><td>${x.supplier}</td><td>${x.brand} ${x.name}<div class="small muted">${x.partNumber}</div></td>
-            <td class="right">${money(x.cost)}</td><td class="small">${fmtDate(x.updatedAt)}</td>
-            <td class="right"><button class="btn btn-sm" onClick=${() => fromBook(x)}>Compare</button></td></tr>`)}</tbody></table></div>`
-          : html`<p class="small muted" style="margin:0">No saved prices match. Import your store price files on the Parts page, or enter a quote below and it will be remembered.</p>`}
-      </div>
-      <div>
-        <div class="field-label">1. Look it up at your stores</div>
-        <div class="row" style="margin:6px 0;flex-wrap:nowrap"><input value=${query} onInput=${e => setQuery(e.target.value)} /></div>
-        <${SupplierButtons} query=${query} />
-        <div class="hint" style="margin-top:4px">Opens each store's site in a new tab, signed in with your shop account. Live price lookups inside BayBoard need a PartsTech or supplier API account.</div>
-        ${sups.some(x => x.repPhone || x.phone) && html`<div class="rep-list" style="margin-top:10px">${sups.filter(x => x.repPhone || x.phone).map(x => html`
-          <div class="rep-row"><div class="list-main"><strong class="small">${x.name}</strong>${x.rep ? html`<div class="small muted">${x.rep}</div>` : ''}</div>
-          <${StoreCall} name=${x.name} compact part=${{ name: job.name, qty: 1 }} vehicle=${vehicle} /></div>`)}</div>`}
-      </div>
-      <div>
-        <div class="field-label">2. Enter the quotes you got</div>
-        <div class="grid grid-4" style="margin-top:6px">
-          <${Field} label="Store"><select value=${q.supplier} onChange=${e => setQ({ ...q, supplier: e.target.value })}>${sups.map(s => html`<option value=${s.name}>${s.name}</option>`)}</select><//>
-          <${Field} label="Part" span="2"><input value=${q.name} onInput=${e => setQ({ ...q, name: e.target.value })} /><//>
-          <${Field} label="Brand"><input value=${q.brand} onInput=${e => setQ({ ...q, brand: e.target.value })} /><//>
-          <${Field} label="Part #"><input value=${q.partNumber} onInput=${e => setPn(e.target.value)} /><//>
-          <${Field} label="Your cost (each)"><input type="number" step="0.01" inputMode="decimal" value=${q.cost} onInput=${e => setQ({ ...q, cost: e.target.value })} /><//>
-          <${Field} label="Qty"><input type="number" value=${q.qty} onInput=${e => setQ({ ...q, qty: e.target.value })} /><//>
-          <${Field} label="Availability"><select value=${q.availability} onChange=${e => setQ({ ...q, availability: e.target.value })}>${AVAIL.map(a => html`<option value=${a}>${a}</option>`)}</select><//>
+
+  const back = () => setStep(step - 1);
+  const footer = step === 0 ? html`<button class="btn" onClick=${onClose}>Cancel</button>
+      <button class="btn btn-primary btn-lg" disabled=${!typed && !p.partNumber} onClick=${() => { if (!typed) setP({ ...p, name: p.partNumber }); setStep(1); }}>Next: who has it? →</button>`
+    : step === 1 ? html`${!part && html`<button class="btn" onClick=${back}>← Back</button>`}
+      <button class="btn btn-ghost" onClick=${() => choose('')}>Skip – no store yet</button>`
+    : html`<button class="btn" onClick=${() => setStep(1)}>← Back</button>
+      <button class="btn btn-primary btn-lg" onClick=${save}>${part ? 'Save' : 'Add to job'}</button>`;
+
+  const vehLine = [veh.year, veh.make, veh.model].filter(Boolean).join(' ');
+  return html`<${Modal} title=${part ? 'Price this part' : 'Add a part'} onClose=${onClose} footer=${footer}>
+    <ol class="ap-steps">${STEP_NAMES.map((n, i) => html`<li class=${i === step ? 'on' : i < step ? 'done' : ''}><span>${i < step ? '✓' : i + 1}</span>${n}</li>`)}</ol>
+
+    ${step === 0 && html`<div class="stack">
+      <label class="ap-big">
+        <span>What part do you need${vehLine ? ' for the ' + vehLine : ''}?</span>
+        <div class="row" style="flex-wrap:nowrap">
+          <input ref=${el => { if (el && !el.dataset.f) { el.dataset.f = 1; setTimeout(() => el.focus(), 60); } }} value=${p.name} placeholder="e.g. front brake pads" onInput=${e => setP({ ...p, name: e.target.value })}
+            onKeyDown=${e => { if (e.key === 'Enter' && typed) setStep(1); }} />
+          <button class="btn" onClick=${() => setScan(true)} aria-label="Scan the box"><${Icon} name="scan" /> Scan</button>
         </div>
-        <button class="btn btn-sm" style="margin-top:8px" onClick=${addQuote}><${Icon} name="plus" size=${16} /> Add quote</button>
+      </label>
+      ${p.partNumber && html`<div class="small">Part # <strong>${p.partNumber}</strong> <button class="btn btn-ghost btn-sm link-btn" onClick=${() => setP({ ...p, partNumber: '' })}>clear</button></div>`}
+      <div class="ap-qty"><span>How many?</span>
+        <button class="btn" onClick=${() => setP({ ...p, qty: Math.max(1, (num(p.qty) || 1) - 1) })} aria-label="One less">−</button>
+        <strong>${num(p.qty) || 1}</strong>
+        <button class="btn" onClick=${() => setP({ ...p, qty: (num(p.qty) || 1) + 1 })} aria-label="One more">+</button>
       </div>
-      <div>
-        <div class="field-label">3. Pick one to add to the job</div>
-        ${quotes.length ? html`<div class="table-wrap"><table>
-          <thead><tr><th>Store</th><th>Part</th><th>Avail.</th><th class="right">Cost</th><th class="right">Sell</th><th></th></tr></thead>
-          <tbody>${quotes.map(x => html`<tr>
-            <td>${x.supplier}</td>
-            <td>${x.brand} ${x.name}<div class="small muted">${x.partNumber}${x.qty > 1 ? ' × ' + x.qty : ''}</div></td>
-            <td class="small">${x.availability}</td>
-            <td class="right">${money(x.cost)} ${x.cost === cheapest && quotes.length > 1 ? html`<${Badge} color="green">Lowest<//>` : ''}</td>
-            <td class="right">${money(partPrice(x.cost))}</td>
-            <td class="right nowrap"><button class="btn btn-sm btn-primary" onClick=${() => useQuote(x)}>Use</button>
-              <button class="icon-btn" onClick=${() => setQuotes(quotes.filter(y => y.id !== x.id))}><${Icon} name="trash" size=${16} /></button></td>
-          </tr>`)}</tbody></table></div>` : html`<p class="muted small">No quotes yet.</p>`}
-        <div class="hint">Sell price uses your ${settings().partsMarkup}% parts markup (change it in Settings).</div>
+      ${lastTime.length > 0 && html`<div>
+        <div class="ap-label">Used last time on a ${veh.make} ${veh.model}</div>
+        ${lastTime.map(h => html`<button class="ap-sugg ap-sugg-hot" onClick=${() => useSuggestion(h)}>
+          <div><strong>${h.brand} ${h.name}</strong><div class="small muted">#${h.partNumber} · ${h.supplier}</div></div>
+          <div class="ap-sugg-price">${money(costAt(h.supplier) ?? h.cost)}<span>Use this</span></div></button>`)}
+      </div>`}
+      ${onFile.length > 0 && html`<div>
+        <div class="ap-label">Prices you already have</div>
+        ${onFile.map(x => html`<button class="ap-sugg" onClick=${() => useSuggestion(x)}>
+          <div><strong>${x.brand} ${x.name || x.partNumber}</strong><div class="small muted">#${x.partNumber} · ${x.supplier}</div></div>
+          <div class="ap-sugg-price">${money(x.cost)}<span>Use this</span></div></button>`)}
+      </div>`}
+    </div>`}
+
+    ${step === 1 && html`<div class="stack">
+      <div class="ap-what"><strong>${num(p.qty) > 1 ? num(p.qty) + ' × ' : ''}${p.brand} ${p.name}</strong>${p.partNumber ? html` <span class="muted">#${p.partNumber}</span>` : ''}${vehLine ? html`<div class="small muted">${vehLine}${veh.engine ? ' · ' + veh.engine : ''}</div>` : ''}</div>
+      <p class="small muted" style="margin:0">Call, text or look on the website, then type the price they give you. Tap the store you want.</p>
+      ${!sups.length && html`<div class="note">No parts stores set up yet. Add them on the Parts sourcing page.</div>`}
+      ${sups.map(s => {
+        const k = known.find(o => o.supplier === s.name);
+        const c = costAt(s.name);
+        const url = supplierSearchUrl(s, [vehLine, p.partNumber || p.name].filter(Boolean).join(' '));
+        return html`<div class=${'ap-store' + (pick === s.name ? ' picked' : '')}>
+          <div class="ap-store-top">
+            <div><strong>${s.name}</strong>${s.rep ? html`<div class="small muted">${s.rep}</div>` : ''}</div>
+            ${c != null && c > 0 && cheapest != null && c === cheapest && html`<${Badge} color="green">Cheapest<//>`}
+          </div>
+          <div class="ap-store-act">
+            <${StoreCall} name=${s.name} compact part=${p} vehicle=${vehicle} />
+            ${url && html`<a class="btn btn-sm" href=${url} target="_blank" rel="noopener"><${Icon} name="external" size=${14} /> Website</a>`}
+          </div>
+          ${k && priceAt(s.name) === '' && html`<div class="small good-text">Price on file: ${money(k.cost)}${k.partNumber ? ' · #' + k.partNumber : ''}</div>`}
+          <div class="ap-store-price">
+            <label class="ap-dollar"><span>$</span><input type="text" inputMode="decimal" placeholder=${k ? String(k.cost) : 'Their price'} aria-label=${s.name + ' price'}
+              value=${priceAt(s.name)} onInput=${e => setPrices({ ...prices, [s.name]: { ...prices[s.name], cost: e.target.value } })} /></label>
+            <input class="ap-pn" placeholder="Part # (optional)" aria-label=${s.name + ' part number'} value=${prices[s.name]?.partNumber || ''}
+              onInput=${e => setPrices({ ...prices, [s.name]: { ...prices[s.name], cost: prices[s.name]?.cost ?? '', partNumber: e.target.value } })} />
+            <button class="btn btn-primary" disabled=${!(c > 0)} onClick=${() => choose(s.name)}>Use ${s.name.split(' ')[0]}</button>
+          </div>
+        </div>`;
+      })}
+    </div>`}
+
+    ${step === 2 && html`<div class="stack">
+      <div class="ap-sum">
+        <div class="ap-sum-name">${num(p.qty) > 1 ? num(p.qty) + ' × ' : ''}${p.brand} ${p.name}</div>
+        <div class="small muted">${[p.partNumber && '#' + p.partNumber, pick || 'No store yet'].filter(Boolean).join(' · ')}</div>
+        <div class="ap-sum-grid">
+          <div><span>You pay</span><strong>${money(p.cost)}</strong><em>each</em></div>
+          <div class="ap-sum-sell"><span>Customer pays</span><strong>${money(sellEach)}</strong><em>each${num(p.qty) > 1 ? ' · ' + money(sellEach * num(p.qty)) + ' total' : ''}</em></div>
+        </div>
+        ${!pick && html`<label class="ap-dollar" style="margin-top:8px"><span>Your cost $</span><input type="number" step="0.01" inputMode="decimal" value=${p.cost || ''} onInput=${e => setP({ ...p, cost: e.target.value })} /></label>`}
+        ${editSell ? html`<label class="ap-dollar" style="margin-top:8px"><span>Customer price $</span><input type="number" step="0.01" inputMode="decimal" autoFocus value=${sell === '' ? sellEach : sell} onInput=${e => setSell(e.target.value)} /></label>`
+          : html`<button class="btn btn-ghost btn-sm link-btn" onClick=${() => setEditSell(true)}>Change customer price</button>`}
+        <div class="small muted">Customer price uses your ${settings().partsMarkup}% parts markup.</div>
       </div>
-    </div>
+      ${pick && html`<div><div class="ap-label">Order it now?</div><${StoreCall} name=${pick} part=${p} vehicle=${vehicle} /></div>`}
+    </div>`}
+
+    ${scan && html`<${ScanModal} kind="part" title="Scan the part box" onClose=${() => setScan(false)} onResult=${onScan} />`}
   <//>`;
 }
 

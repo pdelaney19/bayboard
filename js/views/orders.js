@@ -8,7 +8,7 @@ import {
   activeWarrantiesForVehicle, warrantyStatus, warrantyText,
 } from '../util.js';
 import { LaborPicker, saveVehicleTime } from './labor.js';
-import { SourcePartsModal } from './parts.js';
+import { AddPartModal } from './parts.js';
 import { createInspection } from './inspections.js';
 import { recordAuthorization, RecordApprovalModal, AuthorizationLog, METHODS, SendLinkModal } from './approval.js';
 import { cloud } from '../cloud.js';
@@ -155,51 +155,65 @@ function ApprovalSeg({ value, onChange }) {
 
 // One part line. Picking a store fills in that store's part number and your cost
 // (from the price book / what you used last time); the dropdown shows each store's price.
-function PartRow({ p, job, vehicle, roId, setPart, removePart }) {
+// One part on a job: a plain card with one big button that walks it forward
+// (Pick a store → Order it → Check it in → ✓ Here). Everything else is under Details.
+function PartCard({ p, job, vehicle, roId, setPart, removePart, onPrice }) {
   const s = settings();
-  const opts = supplierOptions(p, job, vehicle || {}, roId);
-  const pick = name => {
-    const o = opts.find(x => x.supplier === name);
-    setPart(o ? { supplier: name, partNumber: o.partNumber, brand: o.brand || '', name: p.name || o.name, cost: o.cost, price: partPrice(o.cost), autoFrom: o.source }
-      : { supplier: name, autoFrom: '' });
-  };
+  const [open, setOpen] = useState(false);
+  const [receiving, setReceiving] = useState(false);
+  const qty = num(p.qty) || 1;
+  const status = p.status || 'quoted';
+  const opts = status === 'quoted' ? supplierOptions(p, job, vehicle || {}, roId) : [];
+  const cheaper = p.supplier && opts.find(o => o.supplier !== p.supplier && o.cost > 0 && o.cost < num(p.cost) - 0.5);
+  const switchTo = o => setPart({ supplier: o.supplier, partNumber: o.partNumber, brand: o.brand || p.brand, cost: o.cost, price: partPrice(o.cost) });
   const setPn = pn => {
     const hit = p.supplier && all('priceBook').find(x => x.supplier === p.supplier && x.partNumber.replace(/[^a-z0-9]/gi, '').toUpperCase() === pn.replace(/[^a-z0-9]/gi, '').toUpperCase());
-    setPart(hit ? { partNumber: pn, cost: hit.cost, price: partPrice(hit.cost), brand: hit.brand || p.brand, autoFrom: 'Price on file' } : { partNumber: pn });
+    setPart(hit ? { partNumber: pn, cost: hit.cost, price: partPrice(hit.cost), brand: hit.brand || p.brand } : { partNumber: pn });
   };
-  const best = !p.supplier && opts[0];
-  const [receiving, setReceiving] = useState(false);
-  const onStatus = st => st === 'received' ? setReceiving(true) : setPart({ status: st });
-  return html`<div class="part-row">
+  const stage = status === 'received' ? 'here' : status === 'ordered' ? 'ordered' : p.supplier ? 'ready' : 'nostore';
+  return html`<div class=${'pcard pcard-' + stage}>
     ${receiving && html`<${ReceivePartModal} item=${{ r: get('ros', roId), j: job, p }} onClose=${() => setReceiving(false)} />`}
-    <input class="pr-name" value=${p.name} placeholder="Part name" aria-label="Part name" onInput=${e => setPart({ name: e.target.value })} />
-    <select class="pr-store" value=${p.supplier} aria-label="Store" onChange=${e => pick(e.target.value)}>
-      <option value="">Pick store…</option>
-      ${s.suppliers.filter(x => x.enabled || x.name === p.supplier).map(x => {
-        const o = opts.find(y => y.supplier === x.name);
-        return html`<option value=${x.name}>${x.name}${o ? '  ·  ' + money(o.cost) : ''}</option>`;
-      })}
-    </select>
-    <input class="pr-pn" value=${p.partNumber} placeholder="Part #" aria-label="Part number" onInput=${e => setPn(e.target.value)} />
-    <input class="pr-qty" type="number" inputMode="numeric" value=${p.qty} aria-label="Quantity" onInput=${e => setPart({ qty: e.target.value })} />
-    <label class="pr-money"><span>Cost</span><input type="number" step="0.01" inputMode="decimal" value=${p.cost} onInput=${e => setPart({ cost: e.target.value, price: partPrice(e.target.value) })} onChange=${() => rememberPrice({ ...p })} /></label>
-    <label class="pr-money"><span>Sell</span><input type="number" step="0.01" inputMode="decimal" value=${p.price} onInput=${e => setPart({ price: e.target.value })} /></label>
-    <select class="pr-status" value=${p.status || 'quoted'} aria-label="Order status" onChange=${e => { onStatus(e.target.value); if (e.target.value === 'received') e.target.value = p.status || 'quoted'; }}>
-      <option value="quoted">Quoted</option><option value="ordered">Ordered</option><option value="received">Received</option>
-    </select>
-    <button class="icon-btn pr-x" aria-label="Remove part" onClick=${removePart}><${Icon} name="trash" size=${16} /></button>
-    ${(best || p.autoFrom || p.status === 'ordered' || p.status === 'received' || p.supplier) && html`<div class="pr-foot">
-      ${best && html`<button class="btn btn-sm btn-ghost pr-best" onClick=${() => pick(best.supplier)}>Best price: ${best.supplier} ${money(best.cost)}${best.partNumber ? ' (#' + best.partNumber + ')' : ''} – use it</button>`}
-      ${!best && p.autoFrom && html`<span class="small" style="color:var(--good)">✓ Filled in automatically: ${p.autoFrom}</span>`}
-      ${p.status === 'ordered' && html`<label class="small row" style="gap:6px">Arrives <input type="datetime-local" style="width:auto;min-height:34px" value=${p.eta || ''} onInput=${e => setPart({ eta: e.target.value })} /></label>
-        <button class="btn btn-sm btn-green" onClick=${() => setReceiving(true)}><${Icon} name="check" size=${14} /> Check in</button>`}
-      ${p.status === 'received' && html`<span class=${'small ' + (p.mismatch ? 'warn-text' : 'good-text')}>${p.mismatch ? '⚠ Received a different part # (' + p.receivedPn + ')' : p.verified ? '✓ Part # confirmed on arrival' : '✓ Received'}</span>`}
-      ${p.supplier && html`<${StoreCall} name=${p.supplier} part=${p} vehicle=${vehicle} />`}
+    <div class="pcard-top">
+      <div class="pcard-main">
+        <div class="pcard-name">${qty > 1 ? qty + ' × ' : ''}${p.brand} ${p.name || 'Part'}</div>
+        <div class="small muted">${[p.partNumber && '#' + p.partNumber, p.supplier || 'No store picked'].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div class="pcard-price">${money(num(p.price) * qty)}</div>
+    </div>
+
+    <div class="pcard-act">
+      ${stage === 'nostore' && html`<button class="btn btn-primary pcard-go" onClick=${onPrice}><${Icon} name="search" size=${16} /> Find a store & price</button>`}
+      ${stage === 'ready' && html`<button class="btn btn-primary pcard-go" onClick=${() => setPart({ status: 'ordered' })}><${Icon} name="box" size=${16} /> I ordered it</button>`}
+      ${stage === 'ordered' && html`
+        <span class="pcard-state">Ordered</span>
+        <label class="pcard-eta">Arrives <input type="datetime-local" value=${p.eta || ''} onInput=${e => setPart({ eta: e.target.value })} /></label>
+        <button class="btn btn-green pcard-go" onClick=${() => setReceiving(true)}><${Icon} name="check" size=${16} /> It's here – check it in</button>`}
+      ${stage === 'here' && html`<span class=${'pcard-state ' + (p.mismatch ? 'warn-text' : 'good-text')}>${p.mismatch ? '⚠ Here – but box says #' + p.receivedPn : p.verified ? '✓ Here · part # matches' : '✓ Here'}</span>`}
+      ${(stage === 'ready' || stage === 'ordered') && p.supplier && html`<${StoreCall} name=${p.supplier} compact part=${p} vehicle=${vehicle} />`}
+    </div>
+    ${cheaper && html`<button class="btn btn-ghost btn-sm pcard-cheaper" onClick=${() => switchTo(cheaper)}>💡 ${cheaper.supplier} has it for ${money(cheaper.cost)} (you pay ${money(p.cost)} at ${p.supplier}) – switch</button>`}
+
+    <button class="btn btn-ghost btn-sm link-btn pcard-more" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Hide details' : 'Details'}</button>
+    ${open && html`<div class="pcard-details grid grid-2">
+      <${Field} label="Part name" span="3"><input value=${p.name} onInput=${e => setPart({ name: e.target.value })} /><//>
+      <${Field} label="Brand"><input value=${p.brand || ''} onInput=${e => setPart({ brand: e.target.value })} /><//>
+      <${Field} label="Part #"><input value=${p.partNumber} onInput=${e => setPn(e.target.value)} /><//>
+      <${Field} label="Store"><select value=${p.supplier} onChange=${e => setPart({ supplier: e.target.value })}><option value="">—</option>
+        ${s.suppliers.filter(x => x.enabled || x.name === p.supplier).map(x => html`<option value=${x.name}>${x.name}</option>`)}</select><//>
+      <${Field} label="How many"><input type="number" inputMode="numeric" value=${p.qty} onInput=${e => setPart({ qty: e.target.value })} /><//>
+      <${Field} label="You pay (each)"><input type="number" step="0.01" inputMode="decimal" value=${p.cost} onInput=${e => setPart({ cost: e.target.value, price: partPrice(e.target.value) })} onChange=${() => rememberPrice({ ...p })} /><//>
+      <${Field} label="Customer pays (each)"><input type="number" step="0.01" inputMode="decimal" value=${p.price} onInput=${e => setPart({ price: e.target.value })} /><//>
+      <${Field} label="Where it's at"><select value=${status} onChange=${e => e.target.value === 'received' ? (setReceiving(true), e.target.value = status) : setPart({ status: e.target.value })}>
+        <option value="quoted">Not ordered yet</option><option value="ordered">Ordered</option><option value="received">Here</option></select><//>
+      <div style="align-self:end;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn btn-sm" onClick=${onPrice}>Check other stores</button>
+        <button class="btn btn-sm btn-danger" onClick=${() => confirm('Remove ' + (p.name || 'this part') + '?') && removePart()}><${Icon} name="trash" size=${14} /> Remove</button>
+      </div>
     </div>`}
   </div>`;
 }
 
-function JobCard({ ro, job, vehicle, setJob, removeJob, openSource, startOpen }) {
+function JobCard({ ro, job, vehicle, setJob, removeJob, openAddPart, startOpen }) {
   const [open, setOpen] = useState(!!startOpen);
   const t = jobTotals(job);
   const me = currentUserId();
@@ -229,7 +243,6 @@ function JobCard({ ro, job, vehicle, setJob, removeJob, openSource, startOpen })
     if (patch.status === 'received') patch = { receivedAt: new Date().toISOString(), ...patch };
     setJob({ parts: job.parts.map(p => p.id === pid ? { ...p, ...patch } : p) });
   };
-  const addPart = () => { setOpen(true); setJob({ parts: [...(job.parts || []), { id: uid(), name: '', partNumber: '', brand: '', supplier: '', cost: 0, price: 0, qty: 1, status: 'quoted' }] }); };
   const parts = job.parts || [];
   const tech = staffName(job.techId);
   return html`<div class=${'job' + (job.approval === 'declined' ? ' declined' : '') + (open ? ' open' : '')}>
@@ -269,9 +282,10 @@ function JobCard({ ro, job, vehicle, setJob, removeJob, openSource, startOpen })
       ${job.laborOpId && vehicle && html`<button class="btn btn-ghost btn-sm link-btn" onClick=${() => { saveVehicleTime(job.laborOpId, vehicle, job.hours); alert('Saved ' + job.hours + ' hr for ' + job.name + ' on every ' + vehicle.make + ' ' + vehicle.model + '.'); }}>
         Remember ${job.hours} hr for every ${vehicle.make} ${vehicle.model}</button>`}
       <div class="row between" style="margin:12px 0 6px"><strong>Parts</strong>
-        <div class="row"><button class="btn btn-sm btn-ghost" onClick=${openSource}>Look up at stores</button><button class="btn btn-sm" onClick=${addPart}><${Icon} name="plus" size=${14} /> Add part</button></div></div>
-      ${parts.map(p => html`<${PartRow} key=${p.id} p=${p} job=${job} vehicle=${vehicle} roId=${ro.id} setPart=${patch => setPart(p.id, patch)} removePart=${() => setJob({ parts: parts.filter(x => x.id !== p.id) })} />`)}
-      ${!parts.length && html`<p class="small muted" style="margin:0">No parts. Tap Add part.</p>`}
+        <button class="btn btn-primary" onClick=${() => openAddPart()}><${Icon} name="plus" size=${16} /> Add part</button></div>
+      ${parts.map(p => html`<${PartCard} key=${p.id} p=${p} job=${job} vehicle=${vehicle} roId=${ro.id} setPart=${patch => setPart(p.id, patch)}
+        removePart=${() => setJob({ parts: parts.filter(x => x.id !== p.id) })} onPrice=${() => openAddPart(p)} />`)}
+      ${!parts.length && html`<button class="empty empty-btn" onClick=${() => openAddPart()}>No parts yet – tap to add one</button>`}
       <div class="grid grid-3" style="margin-top:12px">
         <${Field} label="Notes (shown to customer)" span="3"><textarea rows="2" value=${job.notes} onInput=${e => setJob({ notes: e.target.value })} /><//>
         <${Field} label="Warranty" span="3">
@@ -458,7 +472,7 @@ export function OrderDetail({ id }) {
           ${ro.jobs.length ? ro.jobs.map(j => html`<${JobCard} key=${j.id} ro=${ro} job=${j} vehicle=${v} startOpen=${j.id === lastAdded}
               setJob=${patch => setJob(j.id, patch)}
               removeJob=${() => update('ros', id, cur => ({ jobs: cur.jobs.filter(x => x.id !== j.id) }))}
-              openSource=${() => setModal({ type: 'source', jobId: j.id })} />`)
+              openAddPart=${part => setModal({ type: 'addpart', jobId: j.id, part })} />`)
             : html`<button class="empty empty-btn" onClick=${() => setModal('labor')}>+ Add the first job</button>`}
         </div>
       </div>
@@ -502,8 +516,10 @@ export function OrderDetail({ id }) {
     ${modal === 'approve' && html`<${RecordApprovalModal} ro=${ro} onClose=${() => setModal(null)} />`}
     ${modal === 'link' && html`<${SendLinkModal} ro=${ro} onClose=${() => setModal(null)} />`}
     ${modal === 'scan' && html`<${ScanImportModal} ro=${ro} onClose=${() => setModal(null)} />`}
-    ${modal?.type === 'source' && html`<${SourcePartsModal} job=${ro.jobs.find(j => j.id === modal.jobId)} vehicle=${v}
-        onClose=${() => setModal(null)} onSave=${patch => setJob(modal.jobId, patch)} />`}`;
+    ${modal?.type === 'addpart' && html`<${AddPartModal} job=${ro.jobs.find(j => j.id === modal.jobId)} vehicle=${v} roId=${id} part=${modal.part}
+        onClose=${() => setModal(null)}
+        onAdd=${np => update('ros', id, cur => ({ jobs: cur.jobs.map(j => j.id !== modal.jobId ? j : { ...j,
+          parts: modal.part ? (j.parts || []).map(x => x.id === modal.part.id ? { ...x, ...np, id: x.id } : x) : [...(j.parts || []), { ...np, id: uid() }] }) }))} />`}`;
 }
 
 export function PrintOrder({ id }) {
